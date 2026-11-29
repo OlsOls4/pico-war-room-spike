@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>War-Room — 60s legibility spike (Pico Space Program)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #070b14; color: #e8eef7; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; min-height: 100vh; padding: 6px 16px 6px; }
+  .banner { background: #3a2b00; border: 1px solid #8a6d1a; color: #ffd970; padding: 5px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 4px; }
+  .lookfor { background: #0e1a2e; border: 1px solid #274a75; color: #a9c8ee; padding: 5px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 4px; }
+  h1 { font-size: 20px; margin-bottom: 2px; }
+  .sub { color: #93a5bd; font-size: 13px; margin-bottom: 8px; }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  button { background: #1d5fd6; color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-size: 15px; cursor: pointer; }
+  button.secondary { background: #22314d; }
+  button:disabled { opacity: .45; cursor: default; }
+  .timer { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; margin-left: auto; }
+  .caption { background: #101a2c; border-left: 4px solid #1d5fd6; padding: 7px 12px; font-size: 16px; min-height: 40px; margin-bottom: 8px; border-radius: 0 8px 8px 0; }
+  .stage { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .panel { background: #0d1526; border: 1px solid #22314d; border-radius: 12px; padding: 10px; }
+  .panel h2 { font-size: 15px; color: #93a5bd; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .05em; }
+  .alert { background: #4a0d0d; border: 1px solid #a33; border-radius: 10px; padding: 6px 12px; margin-bottom: 8px; }
+  .alert .big { font-size: 20px; font-weight: 800; }
+  .alert .meta { font-size: 15px; color: #ffb3b3; margin-top: 2px; }
+  .counter { font-size: 20px; font-weight: 700; color: #ffd970; }
+  #logwall { display: flex; flex-wrap: wrap; gap: 3px; max-height: 120px; overflow: hidden; }
+  .logline { font-family: ui-monospace, monospace; font-size: 9px; color: #5b7a9e; background: #0a1220; padding: 1px 4px; border-radius: 3px; white-space: nowrap; transition: opacity .3s, transform .5s; }
+  .logline.err { color: #ff7a7a; }
+  .logline.fading { opacity: 0; transform: translateY(14px) scale(.7); }
+  .piles { display: none; gap: 12px; margin-top: 10px; }
+  .piles.show { display: flex; }
+  .pile { flex: 1; text-align: center; background: #14263f; border: 1px solid #2c4a72; border-radius: 10px; padding: 10px 6px; font-size: 16px; font-weight: 700; }
+  .pile small { display: block; font-size: 13px; color: #93a5bd; font-weight: 400; margin-top: 4px; }
+  #cards { display: none; grid-template-columns: 1fr; gap: 8px; }
+  #cards.show { display: grid; }
+  .card { background: #12233c; border: 2px solid #2c4a72; border-radius: 12px; padding: 8px 14px; cursor: pointer; text-align: left; color: #e8eef7; width: 100%; font-family: inherit; transition: border-color .2s, transform .3s, box-shadow .3s, opacity .3s; animation: cardIn .5s ease backwards; }
+  @keyframes cardIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  .card:hover { border-color: #5b8fd6; transform: translateY(-2px); }
+  .card h3 { font-size: 18px; margin-bottom: 4px; }
+  .card .conf { float: right; font-size: 15px; color: #ffd970; font-weight: 700; }
+  .card .ev { font-size: 14px; color: #b9cdf0; line-height: 1.3; }
+  .card .ev b { color: #fff; }
+  .card.correct { border-color: #2fbf71; background: #0d2b1d; }
+  .card.wrong { border-color: #c0392b; background: #2b0f0f; opacity: .75; }
+  .card.dim { opacity: .4; }
+  .card.grabbed { position: relative; z-index: 2; transform: scale(1.05); box-shadow: 0 0 0 3px rgba(47,191,113,.55), 0 10px 28px rgba(0,0,0,.55); }
+  .card.grabbed.wrong { box-shadow: 0 0 0 3px rgba(192,57,43,.6), 0 10px 28px rgba(0,0,0,.55); }
+  .fix { display: none; margin-top: 8px; background: #0d2b1d; border: 1px solid #2fbf71; border-radius: 10px; padding: 8px 12px; font-size: 15px; line-height: 1.4; }
+  .fix.show { display: block; }
+  .fix.bad { background: #2b0f0f; border-color: #c0392b; }
+  .metric { font-size: 15px; margin-top: 4px; color: #b9f5d3; }
+  .services { display: flex; gap: 8px; margin: 6px 0 4px; }
+  .svc { flex: 1; text-align: center; padding: 6px 4px; border-radius: 10px; background: #14263f; border: 2px solid #2c4a72; font-size: 14px; font-weight: 700; transition: background .3s, border-color .3s; }
+  .svc.bad { background: #4a0d0d; border-color: #e05252; }
+  .svc.good { background: #0d2b1d; border-color: #2fbf71; }
+  .svc small { display: block; font-size: 13px; font-weight: 400; color: #b9cdf0; margin-top: 3px; }
+  .timeline-wrap { margin-top: 4px; background: #0d1526; border: 1px solid #22314d; border-radius: 12px; padding: 6px 8px; }
+  .timeline-wrap h2 { font-size: 15px; color: #93a5bd; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
+  .track { position: relative; padding-top: 14px; }
+  .tmark { position: absolute; top: 0; transform: translateX(-50%); font-size: 12px; font-weight: 700; color: #7dff9e; white-space: nowrap; }
+  input[type=range] { width: 100%; height: 22px; accent-color: #e05252; }
+  .tlabels { display: flex; justify-content: space-between; font-size: 13px; color: #93a5bd; }
+  #waveStatus { font-size: 16px; margin-top: 4px; min-height: 20px; }
+  #selftest { margin-top: 14px; font-family: ui-monospace, monospace; font-size: 14px; white-space: pre-wrap; background: #000; color: #7dff9e; padding: 10px; border-radius: 8px; display: none; }
+  @media (max-width: 760px) { .stage { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="banner">CONCEPT-LEGIBILITY PROTOTYPE — not the real app. It tests whether the idea reads in 60 seconds on a flat screen. It proves nothing about emulator performance or XR behaviour.</div>
+<div class="lookfor"><b>What to look for:</b> can a cold viewer narrate cause → intervention → outcome in 60 seconds? Does the time axis read as a real change, or just a slider?</div>
+<h1>WAR-ROOM — incident triage as a place</h1>
+<p class="sub">Solo on-call engineer. An agent triages 200 log lines down to three causes. You grab the right one and the room re-arranges around the fix.</p>
+
+<div class="controls">
+  <button id="playBtn">▶ Play 60s demo</button>
+  <button id="triageBtn" class="secondary">Run triage now</button>
+  <button id="newBtn" class="secondary">↻ New incident</button>
+  <span class="timer" id="timer">0:00 / 1:00</span>
+</div>
+<div class="caption" id="caption">Press “Play 60s demo” — or run the triage yourself and click a cause card.</div>
+
+<div class="stage">
+  <div class="panel">
+    <h2>Incident — log wall</h2>
+    <div class="alert"><div class="big" id="incidentTitle">🚨 Checkout failing — 03:14</div><div class="meta" id="incidentMeta">Pager fired 03:14 · error rate 4% → 61% · <span class="counter" id="logCount">200 log lines</span> to triage</div></div>
+    <div id="logwall"></div>
+    <div class="piles" id="piles"></div>
+  </div>
+  <div class="panel">
+    <h2>Agent triage — three candidate causes</h2>
+    <p id="cardsHint" style="font-size:16px;color:#93a5bd;margin-bottom:10px;">Waiting for triage…</p>
+    <div id="cards"></div>
+    <div class="fix" id="fixBox"></div>
+  </div>
+</div>
+
+<div class="timeline-wrap" id="timelineWrap">
+  <h2>⏱ Walkable time axis — scrub the floor timeline</h2>
+  <div class="services" id="services"></div>
+  <div class="track"><div class="tmark" id="fixMark">▼ fix</div><input type="range" id="scrub" min="0" max="20" value="0" step="1" aria-label="Time axis, minutes after the hour"></div>
+  <div class="tlabels"><span id="tLabelStart">03:00 — all green</span><span id="scrubLabel">03:00</span><span id="tLabelEnd">03:20</span></div>
+  <div id="waveStatus">Scrub the timeline: watch the fault spread service to service as a red wave.</div>
+</div>
+
+<div id="selftest"></div>
+
+<script>
+"use strict";
+const TEST = new URLSearchParams(location.search).has("selftest");
+const D = TEST ? 30 : 1; // speed-up factor for self-test
+const sleep = ms => new Promise(r => setTimeout(r, ms / D));
+
+const INCIDENTS = [
+  {
+    id: "A", title: "🚨 Checkout failing — 03:14",
+    meta: "Pager fired 03:14 · error rate 4% → 61% · ",
+    services: [
+      { name: "Checkout", t: 14, note: "errors spike" },
+      { name: "Payments", t: 15, note: "gateway timeouts" },
+      { name: "Inventory", t: 17, note: "stock calls stale" },
+      { name: "Shipping", t: 19, note: "labels delayed" }
+    ],
+    fixMinute: 18,
+    causes: [
+      { name: "Payment gateway timeout", conf: "82%", correct: true,
+        ev: ["<b>03:14:07</b> pay-gw: connect timeout after 30s (×41)", "<b>03:14:11</b> checkout: upstream 504 from pay-gw", "<b>03:13:58</b> pay-gw deploy v2.14.3 — config drift"] },
+      { name: "Database pool exhausted", conf: "11%", correct: false,
+        ev: ["<b>03:14:02</b> db: pool 38/40 in use — high, not full", "<b>03:14:20</b> db: p95 query 210ms, within SLO"] },
+      { name: "Bad deploy v2.14.3", conf: "7%", correct: false,
+        ev: ["<b>03:12:40</b> deploy v2.14.3 finished clean", "<b>03:14:31</b> no errors from new code paths"] }
+    ],
+    fix: "Fix: roll back the gateway config to v2.14.2 and fail over to the standby gateway.",
+    fixShort: "roll back gateway config to v2.14.2, fail over to standby — error rate 61% → 9%",
+    logSvcs: ["checkout", "pay-gw", "db", "inventory", "shipping", "api"],
+    logErr: "ERROR timeout",
+    metric: "Error rate 61% → 9% in 90s · checkout recovering."
+  },
+  {
+    id: "B", title: "🚨 Search returning empty — 11:02",
+    meta: "Pager fired 11:02 · zero-result rate 2% → 88% · ",
+    services: [
+      { name: "Search API", t: 2, note: "empty results" },
+      { name: "Index", t: 3, note: "reindex failed" },
+      { name: "Catalogue", t: 5, note: "stale listings" },
+      { name: "Reco", t: 7, note: "fallback only" }
+    ],
+    fixMinute: 6,
+    causes: [
+      { name: "Search index stale — reindex failed", conf: "79%", correct: true,
+        ev: ["<b>11:02:03</b> indexer: reindex job died at 61%", "<b>11:02:09</b> search: 0 docs in shard 3", "<b>11:01:47</b> indexer: disk full on node idx-2"] },
+      { name: "CDN cache poisoning", conf: "13%", correct: false,
+        ev: ["<b>11:02:11</b> cdn: cache hit rate normal", "<b>11:02:26</b> cdn: no purge storm"] },
+      { name: "Auth tokens expired", conf: "8%", correct: false,
+        ev: ["<b>11:02:15</b> auth: token refresh healthy", "<b>11:02:40</b> search: requests authenticated OK"] }
+    ],
+    fix: "Fix: free disk on idx-2 and restart the reindex from the last good snapshot.",
+    fixShort: "free disk on idx-2, restart reindex from last good snapshot — zero-result rate 88% → 3%",
+    logSvcs: ["search", "indexer", "catalogue", "reco", "cdn", "auth"],
+    logErr: "ERROR 0 results",
+    metric: "Zero-result rate 88% → 3% in 2 min · search recovering."
+  }
+];
+
+let idx = 0, triaged = false, fixed = false, grabbed = null, timerId = null, elapsed = 0;
+
+const $ = id => document.getElementById(id);
+const logwall = $("logwall"), pilesEl = $("piles"), cardsEl = $("cards"),
+      fixBox = $("fixBox"), servicesEl = $("services"), scrub = $("scrub"),
+      captionEl = $("caption"), timerEl = $("timer");
+
+function fmtTime(min) { // minutes after the hour shown in title (03:00 base for A, 11:00 for B)
+  const base = idx === 0 ? 3 : 11;
+  return String(base).padStart(2, "0") + ":" + String(min).padStart(2, "0");
+}
+
+function buildLogWall() {
+  logwall.innerHTML = "";
+  const inc = INCIDENTS[idx];
+  for (let i = 0; i < 200; i++) {
+    const s = document.createElement("span");
+    s.className = "logline" + (i % 9 === 0 ? " err" : "");
+    s.textContent = fmtTime(inc.services[0].t) + ":" + String(10 + (i % 49)).padStart(2, "0") +
+      " " + inc.logSvcs[i % inc.logSvcs.length] +
+      (i % 9 === 0 ? " " + inc.logErr : " ok 200");
+    logwall.appendChild(s);
+  }
+  $("logCount").textContent = "200 log lines";
+}
+
+function buildServices() {
+  servicesEl.innerHTML = "";
+  INCIDENTS[idx].services.forEach(s => {
+    const d = document.createElement("div");
+    d.className = "svc"; d.dataset.t = s.t;
+    d.innerHTML = s.name + "<small>" + s.note + " · " + fmtTime(s.t) + "</small>";
+    servicesEl.appendChild(d);
+  });
+}
+
+function loadIncident() {
+  const inc = INCIDENTS[idx];
+  triaged = false; fixed = false; grabbed = null;
+  $("incidentTitle").textContent = inc.title;
+  $("incidentMeta").innerHTML = inc.meta + '<span class="counter" id="logCount">200 log lines</span>';
+  $("cardsHint").textContent = "Waiting for triage…";
+  cardsEl.innerHTML = ""; cardsEl.classList.remove("show");
+  pilesEl.classList.remove("show"); pilesEl.innerHTML = "";
+  fixBox.classList.remove("show", "bad"); fixBox.innerHTML = "";
+  logwall.style.display = "flex";
+  buildLogWall(); buildServices();
+  $("tLabelStart").textContent = fmtTime(0) + " — all green";
+  $("tLabelEnd").textContent = fmtTime(20);
+  const fm = $("fixMark");
+  fm.textContent = "▼ fix " + fmtTime(inc.fixMinute);
+  fm.style.left = (inc.fixMinute / 20 * 100) + "%";
+  scrub.value = 0; renderWave();
+  captionEl.textContent = "New incident loaded: " + inc.title.replace("🚨 ", "") + ". Run the triage.";
+}
+
+async function runTriage() {
+  if (triaged) return;
+  triaged = true;
+  captionEl.textContent = "Agent reading 200 log lines… grouping by service, timestamp and error signature.";
+  const lines = [...logwall.children];
+  let remaining = 200;
+  for (let i = 0; i < lines.length; i += 20) {
+    lines.slice(i, i + 20).forEach(l => l.classList.add("fading"));
+    remaining = Math.max(0, remaining - 20);
+    const c = document.getElementById("logCount"); if (c) c.textContent = remaining + " log lines";
+    await sleep(120);
+  }
+  logwall.style.display = "none";
+  pilesEl.innerHTML = INCIDENTS[idx].causes.map(c =>
+    `<div class="pile">▦ ${c.conf}<small>${c.name}</small></div>`).join("");
+  pilesEl.classList.add("show");
+  captionEl.textContent = "200 lines collapsed into 3 piles. Three candidate causes — each with its evidence pinned to it.";
+  await sleep(700);
+  // Piles stay visible: they are the collapsed form of the 200 lines,
+  // so the left panel shows the collapse result instead of going blank.
+  renderCards();
+}
+
+function renderCards() {
+  const inc = INCIDENTS[idx];
+  $("cardsHint").textContent = "Click a cause card to grab it — the room re-arranges around your choice.";
+  cardsEl.innerHTML = "";
+  inc.causes.forEach((c, i) => {
+    const b = document.createElement("button");
+    b.className = "card"; b.dataset.i = i;
+    b.style.animationDelay = (i * 350) + "ms"; // staggered entrance: the 0:15–0:25 frames keep moving
+    b.innerHTML = `<span class="conf">${c.conf} likely</span><h3>${i + 1}. ${c.name}</h3>` +
+      `<div class="ev">${c.ev.map(e => "• " + e).join("<br>")}</div>`;
+    b.addEventListener("click", () => grabCause(i));
+    cardsEl.appendChild(b);
+  });
+  cardsEl.classList.add("show");
+}
+
+function grabCause(i) {
+  const inc = INCIDENTS[idx], c = inc.causes[i];
+  grabbed = i;
+  [...cardsEl.children].forEach((el, j) => {
+    el.classList.toggle("dim", j !== i);
+    el.classList.toggle("grabbed", j === i); // visible grab: chosen card scales up + glows, others recede
+    el.classList.toggle("correct", j === i && c.correct);
+    el.classList.toggle("wrong", j === i && !c.correct);
+  });
+  if (c.correct) {
+    fixed = true;
+    fixBox.className = "fix show";
+    fixBox.innerHTML = "<b>✓ Correct cause.</b> " + inc.fix + `<div class="metric">${inc.metric}</div>`;
+    captionEl.textContent = "Grabbed the right cause — the room re-arranges around the fix. Now scrub the time axis to watch the fault spread and recede.";
+    if (+scrub.value < inc.fixMinute) { scrub.value = inc.fixMinute; }
+    renderWave();
+    fixBox.scrollIntoView({ block: "nearest", behavior: "auto" }); // fix must be on screen, not below the fold
+  } else {
+    fixBox.className = "fix show bad";
+    fixBox.innerHTML = "<b>✗ Fix applied — error rate unchanged.</b> The pinned evidence doesn't support this cause. Try another card — the evidence is the test.";
+    captionEl.textContent = "Wrong cause: the fix changed nothing. The evidence pinned to each card is how you tell — grab another.";
+  }
+}
+
+function renderWave() {
+  const inc = INCIDENTS[idx], m = +scrub.value;
+  $("scrubLabel").textContent = fmtTime(m);
+  const wave = $("waveStatus");
+  let hit = 0;
+  [...servicesEl.children].forEach((el, i) => {
+    const t = inc.services[i].t;
+    el.classList.remove("bad", "good");
+    if (m >= t) {
+      if (fixed && m >= inc.fixMinute) { el.classList.add("good"); }
+      else { el.classList.add("bad"); hit++; }
+    }
+  });
+  if (fixed && m >= inc.fixMinute) {
+    wave.textContent = fmtTime(inc.fixMinute) + " — fix applied: the red wave recedes, services go green in order. Cause → intervention → outcome.";
+  } else if (hit === 0) {
+    wave.textContent = "All green at " + fmtTime(m) + ". Scrub right: the fault arrives service by service.";
+  } else {
+    const names = inc.services.filter(s => m >= s.t).map(s => s.name).join(" → ");
+    wave.textContent = fmtTime(m) + " — fault has reached: " + names + ". " + (fixed ? "Fix not yet reached on the timeline." : "Nothing fixed yet — grab the right cause above.");
+  }
+}
+scrub.addEventListener("input", renderWave);
+
+const BEATS = [
+  [0, "0:00 — Pager fires. One incident, one sentence. 200 log lines behind it."],
+  [5, "0:05 — The agent reads all 200 lines and starts collapsing them."],
+  [15, "0:15 — 200 lines → 3 candidate causes, evidence pinned to each."],
+  [30, "0:30 — You read the pinned evidence and grab the right cause."],
+  [45, "0:45 — The room re-arranges around the fix. Scrub the floor timeline."],
+  [55, "0:55 — Walk the time axis: the fault spreads as a red wave — and recedes after the fix."]
+];
+function beatCaption(b) {
+  // The 0:45 beat names the fix itself, so it is understood from the caption track alone.
+  if (b[0] === 45) return "0:45 — Fix applied: " + INCIDENTS[idx].fixShort + ". Scrub the floor timeline.";
+  return b[1];
+}
+const waitUntil = async sec => { while (elapsed < sec) await sleep(500); };
+async function playDemo() {
+  stopTimer();
+  loadIncident();
+  $("playBtn").disabled = true;
+  elapsed = 0;
+  timerId = setInterval(() => {
+    elapsed++;
+    timerEl.textContent = "0:" + String(elapsed).padStart(2, "0") + " / 1:00";
+    const beat = [...BEATS].reverse().find(b => elapsed >= b[0]);
+    if (beat) captionEl.textContent = beatCaption(beat);
+    if (elapsed >= 60) { stopTimer(); $("playBtn").disabled = false; captionEl.textContent = "1:00 — Done. Could you narrate cause → intervention → outcome? That is the whole test."; }
+  }, 1000 / D);
+  await sleep(5000); await runTriage();
+  await waitUntil(29); // grab lands on the 0:30 beat, not ~8s early
+  const correct = INCIDENTS[idx].causes.findIndex(c => c.correct);
+  grabCause(correct);
+  await waitUntil(44); // timeline scrub runs across the 0:45–0:58 beats
+  $("timelineWrap").scrollIntoView({ block: "nearest", behavior: "auto" }); // timeline must be on screen for its beats
+  window.scrollBy(0, 12); // breathing room: keep the wave-status line off the viewport's bottom edge
+  scrub.value = 0; renderWave();
+  for (let v = 0; v <= 20; v++) { scrub.value = v; renderWave(); await sleep(400); } // fault spreads, then recedes after the fix — red wave visible by 0:50, receded by 0:58
+}
+function stopTimer() { if (timerId) clearInterval(timerId); timerId = null; }
+
+$("playBtn").addEventListener("click", playDemo);
+$("triageBtn").addEventListener("click", runTriage);
+$("newBtn").addEventListener("click", () => { stopTimer(); $("playBtn").disabled = false; idx = (idx + 1) % INCIDENTS.length; loadIncident(); });
+
+loadIncident();
+
+// ---- self-test (?selftest=1): scripted walkthrough, results into #selftest ----
+async function selfTest() {
+  const out = []; const ok = (name, cond) => out.push((cond ? "PASS" : "FAIL") + " " + name);
+  const box = $("selftest"); box.style.display = "block";
+  try {
+    ok("incident A loads with 200 log lines", document.querySelectorAll(".logline").length === 200);
+    ok("services strip has 4 services", servicesEl.children.length === 4);
+    await runTriage();
+    ok("triage shows exactly 3 cause cards", cardsEl.children.length === 3);
+    ok("each card has pinned evidence", [...cardsEl.children].every(c => c.textContent.includes("•")));
+    const correctA = INCIDENTS[0].causes.findIndex(c => c.correct);
+    grabCause((correctA + 1) % 3); // wrong first
+    ok("wrong grab shows unchanged-error message", fixBox.textContent.includes("unchanged"));
+    ok("wrong grab does not set fixed", fixed === false);
+    grabCause(correctA);
+    ok("correct grab shows fix + metric", fixBox.textContent.includes("Fix:") && fixBox.textContent.includes("recovering"));
+    scrub.value = 20; renderWave();
+    ok("timeline at end shows all services green after fix", [...servicesEl.children].every(el => el.classList.contains("good")));
+    scrub.value = 15; renderWave();
+    ok("timeline mid-fault shows red wave", [...servicesEl.children].some(el => el.classList.contains("bad")));
+    $("newBtn").click();
+    ok("new incident loads (incident B)", $("incidentTitle").textContent.includes("Search returning empty"));
+    ok("incident B has a different correct cause", INCIDENTS[1].causes.find(c => c.correct).name !== INCIDENTS[0].causes.find(c => c.correct).name);
+    ok("incident B log wall rebuilt to 200 lines", document.querySelectorAll(".logline").length === 200);
+    ok("incident B log lines are search-specific, not checkout template",
+      logwall.textContent.includes("search") && logwall.textContent.includes("indexer") &&
+      !logwall.textContent.includes("pay-gw") && !logwall.textContent.includes("checkout"));
+    ok("fix marker sits at the fix time (03:18 for A / 11:06 for B)",
+      $("fixMark").textContent.includes(fmtTime(INCIDENTS[1].fixMinute)) &&
+      Math.abs(parseFloat($("fixMark").style.left) - INCIDENTS[1].fixMinute / 20 * 100) < 0.1);
+    ok("timeline centre label matches scrubbed time",
+      (() => { scrub.value = 15; renderWave(); return $("scrubLabel").textContent === fmtTime(15); })());
+    ok("timeline start/end labels are incident-specific",
+      $("tLabelStart").textContent.startsWith(fmtTime(0)) && $("tLabelEnd").textContent === fmtTime(20));
+    ok("0:45 caption names the fix", beatCaption([45, ""]).includes("idx-2") && beatCaption([45, ""]).includes("88% → 3%"));
+    await runTriage();
+    grabCause(INCIDENTS[1].causes.findIndex(c => c.correct));
+    ok("incident B correct grab fixes", fixed === true);
+    ok("grabbed card visibly scales/glows", document.querySelector(".card.grabbed") !== null);
+    ok("incident A fix caption names gateway rollback",
+      (() => { idx = 0; return beatCaption([45, ""]).includes("v2.14.2") && beatCaption([45, ""]).includes("61% → 9%"); })());
+  } catch (e) { out.push("ERROR " + e.message); }
+  box.textContent = "SELFTEST war-room\n" + out.join("\n") + "\n" + (out.every(l => l.startsWith("PASS")) ? "ALL PASS" : "SOME FAILED");
+  document.title = out.every(l => l.startsWith("PASS")) ? "SELFTEST ALL PASS" : "SELFTEST SOME FAILED";
+}
+if (TEST) selfTest();
+</script>
+</body>
+</html>

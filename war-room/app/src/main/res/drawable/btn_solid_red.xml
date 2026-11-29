@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GRAB on #1: solid signal red, 4dp radius (DESIGN-SPEC §4/§6). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/signal_red" />
+    <corners android:radius="4dp" />
+</shape>

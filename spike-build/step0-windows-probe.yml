@@ -1,0 +1,425 @@
+# Step 0 Windows probe — PICO emulator with HARDWARE acceleration (WHPX) on a
+# standard GitHub-hosted Windows runner (windows-latest, 4 vCPU / 16 GB, free
+# for public repos).
+#
+# Why this file exists (27 Nov 2026): the macOS routes are dead — standard
+# macOS runners deny Hypervisor.Framework (run #3) and TCG never booted in
+# 90 min (TCG probe run #3, 26 Nov 20:20 GMT). The OVHcloud Windows VM route
+# is blocked on access (no admin password anywhere, VNC host refuses
+# connections from the cloud browser). This probe tests the remaining free
+# route: a standard windows-latest runner.
+#
+# The open question it answers: does the PICO emulator boot on windows-latest
+# with hardware acceleration (WHPX)? The evidence is CONFLICTED, so the probe
+# itself is the discriminator:
+# - GitHub's Feb 2023 changelog announced hardware-accelerated Android
+#   virtualization on LARGER Windows/Linux runners only; WarpBuild's matrix
+#   (checked 2026-08-13) says Cloud Windows has no nested virtualization;
+#   a Jul 2026 QEMU issue states windows-latest "do[es] not support nested
+#   virtualization / Hyper-V"; android-emulator-runner documents Linux and
+#   macOS only, not Windows.
+# - BUT a first-hand Nov 2026 report (agemu project) says the stock Android
+#   emulator "starts under nested WHPX" on hosted windows-latest (2026-11)
+#   and reaches boot completion in ~4 min — then guest system services fail
+#   binder calls (DeadObjectException), so on-device automation fails.
+#   I.e. boot may succeed while the guest is too unstable to use.
+# This workflow therefore treats sys.boot_completed = 1 as the success
+# criterion but ALSO captures the failure signature (accel-check output,
+# emulator log, logcat) so a "booted but broken" outcome is legible, not
+# just a pass/fail.
+#
+# Second open risk: the PICO system-image architecture on Windows. The macOS
+# bundle is aarch64 (qemu-system-aarch64). WHPX accelerates x86_64 guests
+# only; if the Windows bundle ships an arm64 image, WHPX cannot accelerate
+# it and the emulator needs TCG arm64-on-x86_64 (not a viable demo path).
+# The `-accel-check` output and the emulator log in the locate/boot steps
+# reveal the image architecture and the accelerator in use.
+#
+# Unlike the macOS TCG probe, this probe does NOT pass -accel off: it starts
+# the emulator binary directly with `-accel on`, so a missing/unusable WHPX
+# fails fast with a clear error instead of silently falling back to TCG and
+# burning the 30-min wait. `pico-cli emulator start` has no flag passthrough
+# and its blocking/timeout behaviour is unverified, so the direct-binary
+# start (same shape as the TCG probe) is used here too.
+#
+# Cost: $0. Standard GitHub-hosted runners are free and unlimited on PUBLIC
+# repositories. Job timeout 120 min; Diagnostics capped at 10 min with every
+# command timeout-wrapped (the macOS run #3 wasted 6h on a bare `adb
+# devices`); emulator log + screenshot uploaded as artifacts on failure.
+#
+# Trigger: workflow_dispatch only, in the Actions tab. NOTE: Stage C
+# downloads the prebuilt War-Room APK from a link that EXPIRES 28 Nov 2026
+# 23:35 UTC — run this probe before then, or re-host the APK and update
+# the URL below.
+#
+# v2 (27 Nov 2026): run #1 (45916355182) timed out at step 12 — WHPX was
+# installed and usable, no device ever appeared in adb, sys.boot_completed
+# never reached 1, and the emulator log was EMPTY at every checkpoint. The
+# only concrete error was doctor steps 7-8: "Platform 35 or Sources for
+# Android 35 is missing". v2 installs platforms;android-35 +
+# sources;android-35 via sdkmanager BEFORE the doctor steps, makes the
+# doctor steps FAIL the job if they still fail (no silent continuation past
+# a broken SDK state), and captures the emulator log via -logfile (absolute
+# Windows-form path) plus a separate stdout/stderr redirect, tailing both.
+name: step0-windows-probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  step0-windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # ---- Stage A: CLI install + setup (PowerShell; the default shell) ----
+      # PICO CLI install source (verified 27 Nov 2026, developer.picoxr.com
+      # "Install and initialize PICO CLI"): npm install -g @picoxr/pico-cli,
+      # Node 20+, then `pico-cli setup`. No installer exe, no zip — npm only.
+      # CLI 0.7.0 verified locally the same day (npm install + --help):
+      # emulator subcommands are install/create/start/list/status/log/doctor/
+      # setup/stop/delete/delete-image/dump-logs.
+      - name: Install PICO CLI (latest stable)
+        run: |
+          npm install -g @picoxr/pico-cli
+          pico-cli --version
+
+      # Cursor-only setup, as on macOS run #3. UNPROVEN on Windows: Cursor is
+      # not installed on the runner, and setup may fail configuring it the
+      # way it failed for claude-code/codex/copilot/traecli on macOS run #2.
+      # continue-on-error because setup is about agent plugins, not the
+      # emulator — the probe's critical path (install/create/start) does not
+      # depend on it.
+      - name: pico-cli setup (non-interactive, row region, Cursor only)
+        timeout-minutes: 10
+        continue-on-error: true
+        run: pico-cli setup --region row --yes --agent-tool cursor
+
+      # ---- NEW in v2: install Android SDK Platform 35 (+ sources) ----
+      # Run #1's only concrete error was doctor steps 7-8: "Android SDK is
+      # installed, but Platform 35 or Sources for Android 35 is missing."
+      # windows-latest pre-installs an Android SDK at C:\Android\android-sdk
+      # (ANDROID_HOME) with cmdline-tools, but the image's platform set is
+      # what the doctor checks — so install both packages explicitly via
+      # its sdkmanager BEFORE the doctor steps run. This step FAILS the job
+      # if either package is not installed afterwards (directory check).
+      # sdkmanager path (runner-images Windows image): $ANDROID_HOME\
+      # cmdline-tools\latest\bin\sdkmanager.bat, falling back to any
+      # versioned cmdline-tools\<version>\bin\sdkmanager.bat. If
+      # cmdline-tools is absent entirely, install it first from Google's
+      # official command-line-tools zip (build 13114758 — the same build
+      # verified for the Linux SDK in this project).
+      - name: Install Android SDK Platform 35 (and sources)
+        timeout-minutes: 30
+        run: |
+          $SDK = $env:ANDROID_HOME
+          if (-not $SDK) { $SDK = $env:ANDROID_SDK_ROOT }
+          if (-not $SDK) { $SDK = 'C:\Android\android-sdk' }
+          echo "Android SDK root: $SDK"
+          if (-not (Test-Path $SDK)) { echo "ANDROID SDK NOT FOUND at $SDK"; exit 1 }
+          if (-not $env:ANDROID_HOME) {
+            "ANDROID_HOME=$SDK" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            echo "ANDROID_HOME was unset; persisted $SDK via GITHUB_ENV"
+          }
+          $SDKMANAGER = $null
+          $candidates = @("$SDK\cmdline-tools\latest\bin\sdkmanager.bat")
+          $candidates += Get-ChildItem -Path "$SDK\cmdline-tools" -Directory -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName)\bin\sdkmanager.bat" }
+          foreach ($c in $candidates) { if ($c -and (Test-Path $c)) { $SDKMANAGER = $c; break } }
+          if (-not $SDKMANAGER) {
+            echo "cmdline-tools NOT found under $SDK — installing it from Google's official zip"
+            $zip = "$env:TEMP\cmdline-tools-win.zip"
+            Invoke-WebRequest -Uri "https://dl.google.com/android/repository/commandlinetools-win-13114758_latest.zip" -OutFile $zip
+            $tmp = "$env:TEMP\cmdline-tools-extract"
+            if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+            Expand-Archive -Path $zip -DestinationPath $tmp -Force
+            New-Item -ItemType Directory -Force -Path "$SDK\cmdline-tools\latest" | Out-Null
+            Copy-Item "$tmp\cmdline-tools\*" "$SDK\cmdline-tools\latest\" -Recurse -Force
+            $SDKMANAGER = "$SDK\cmdline-tools\latest\bin\sdkmanager.bat"
+            if (-not (Test-Path $SDKMANAGER)) { echo "cmdline-tools install FAILED (no sdkmanager.bat after extract)"; exit 1 }
+            echo "cmdline-tools installed: $SDKMANAGER"
+          }
+          echo "sdkmanager: $SDKMANAGER"
+          & $SDKMANAGER --version --sdk_root="$SDK"
+          if ($LASTEXITCODE -ne 0) { echo "sdkmanager --version FAILED (exit $LASTEXITCODE) — sdkmanager cannot run"; exit 1 }
+          # Accept licences non-interactively (50 y's covers every prompt),
+          # then install both packages the doctor checks for.
+          1..50 | ForEach-Object { 'y' } | & $SDKMANAGER --sdk_root="$SDK" --licenses
+          if ($LASTEXITCODE -ne 0) { echo "sdkmanager --licenses FAILED (exit $LASTEXITCODE)"; exit 1 }
+          1..50 | ForEach-Object { 'y' } | & $SDKMANAGER --sdk_root="$SDK" "platforms;android-35" "sources;android-35"
+          if ($LASTEXITCODE -ne 0) { echo "sdkmanager install FAILED (exit $LASTEXITCODE)"; exit 1 }
+          # Verify with a directory/file check — the job FAILS if either
+          # package is not actually on disk afterwards.
+          $platformOk = Test-Path "$SDK\platforms\android-35\android.jar"
+          $sourcesOk = Test-Path "$SDK\sources\android-35"
+          echo "platforms/android-35/android.jar present: $platformOk"
+          echo "sources/android-35 present: $sourcesOk"
+          if (-not $platformOk) { echo "FAIL: platforms;android-35 not installed (no $SDK\platforms\android-35\android.jar)"; exit 1 }
+          if (-not $sourcesOk) { echo "FAIL: sources;android-35 not installed (no $SDK\sources\android-35)"; exit 1 }
+          & $SDKMANAGER --sdk_root="$SDK" --list_installed | Select-String -Pattern "android-35" | ForEach-Object { echo $_.Line }
+          echo "Android SDK Platform 35 (+ sources) installed and verified"
+
+      # v2: this step FAILS the job if pico-cli doctor fails. In run #1 it
+      # exited 1 (Platform 35 missing) and the workflow burned 30 minutes
+      # anyway — no silent continuation past a broken SDK state.
+      - name: pico-cli doctor
+        run: |
+          pico-cli doctor
+          if ($LASTEXITCODE -ne 0) { echo "pico-cli doctor FAILED (exit $LASTEXITCODE) — failing fast, SDK state is broken"; exit 1 }
+
+      # `pico-cli emulator doctor` includes a Windows virtualization check on
+      # Windows (on Linux it reports "[skip] Windows virtualization: not
+      # applicable") — its output is a first signal for whether WHPX exists.
+      # v2: this step FAILS the job if doctor or setup fails (run #1: it
+      # exited 1 on the missing Platform 35 and the workflow continued into
+      # a 30-min boot wait anyway). Setup rides in the same step because it
+      # is part of establishing the emulator's SDK state.
+      - name: pico-cli emulator doctor and setup check
+        run: |
+          pico-cli emulator doctor
+          if ($LASTEXITCODE -ne 0) { echo "pico-cli emulator doctor FAILED (exit $LASTEXITCODE) — failing fast, SDK state is broken"; exit 1 }
+          pico-cli emulator setup
+          if ($LASTEXITCODE -ne 0) { echo "pico-cli emulator setup FAILED (exit $LASTEXITCODE) — failing fast"; exit 1 }
+
+      # ---- Stage B: emulator install / create (PowerShell) ----
+      - name: Install PICO emulator bundle
+        timeout-minutes: 60
+        run: pico-cli emulator install -y
+
+      - name: Create AVD
+        timeout-minutes: 30
+        run: pico-cli emulator create --avd SpaceProgram_Smoke -y
+
+      # ---- Locate emulator binary and adb (fail fast) — Git Bash ----
+      # (shell: bash; Git Bash is preinstalled on windows-latest.)
+      # On macOS the bundle installed to $HOME/Library/PICO/sdk/6.2/emulator
+      # and PICO_HOME was configured but NOT exported into the shell — the
+      # same trap is expected on Windows, so this step searches every
+      # plausible root and exports PICO_HOME (persisted via $GITHUB_ENV).
+      # Candidate Windows roots: $HOME/Library/PICO/sdk (macOS-style),
+      # $HOME/AppData/Local/PICO/sdk, $HOME/AppData/Roaming/PICO/sdk,
+      # $HOME/.pico. The `-accel-check` at the end prints whether WHPX is
+      # available — the probe's key diagnostic.
+      - name: Locate emulator binary and adb (fail fast if missing)
+        id: tools
+        shell: bash
+        run: |
+          echo "HOME=$HOME"
+          echo "USERPROFILE=${USERPROFILE:-<unset>}"
+          echo "PICO_HOME=${PICO_HOME:-<unset>}"
+          echo "ANDROID_HOME=${ANDROID_HOME:-<unset>} ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-<unset>}"
+          # Convert any Windows-style (C:\...) paths to Unix form for find.
+          to_unix() { if [ -n "$1" ]; then cygpath -u "$1" 2>/dev/null || echo "$1"; fi; }
+          AH="$(to_unix "${ANDROID_HOME:-}")"
+          ASR="$(to_unix "${ANDROID_SDK_ROOT:-}")"
+          # Export PICO_HOME from the first candidate root that holds an
+          # emulator bundle, and persist it via $GITHUB_ENV so later steps
+          # (boot, diagnostics) see it too.
+          if [ -z "${PICO_HOME:-}" ]; then
+            for CAND in "$HOME/Library/PICO/sdk" "$HOME/AppData/Local/PICO/sdk" "$HOME/AppData/Roaming/PICO/sdk"; do
+              if [ -d "$CAND" ]; then
+                export PICO_HOME="$CAND"
+                echo "PICO_HOME=$PICO_HOME" >> "$GITHUB_ENV"
+                echo "PICO_HOME was unset; exported and persisted: $PICO_HOME"
+                break
+              fi
+            done
+          fi
+          echo "--- candidate trees (first 40 lines each) ---"
+          for ROOT in "$HOME/.pico" "$HOME/Library/PICO/sdk" "$HOME/AppData/Local/PICO/sdk" "${PICO_HOME:-}"; do
+            [ -n "$ROOT" ] && [ -d "$ROOT" ] || continue
+            echo "--- tree: $ROOT ---"
+            find "$ROOT" 2>/dev/null | head -40 || true
+          done
+          echo "--- what the CLI sees ---"
+          pico-cli emulator list || true
+          pico-cli emulator status || true
+          echo "--- emulator candidates (first 20) ---"
+          for ROOT in "$HOME/.pico" "$HOME/Library/PICO/sdk" "$HOME/AppData/Local/PICO/sdk" "$HOME/AppData/Roaming/PICO/sdk" "${PICO_HOME:-}"; do
+            [ -n "$ROOT" ] && [ -d "$ROOT" ] || continue
+            find "$ROOT" \( -name 'emulator*.exe' -o -name 'qemu-system-*.exe' \) 2>/dev/null | head -20 || true
+          done
+          pick_emu() {
+            find "$1" -name 'emulator.exe' \( -type f -o -type l \) 2>/dev/null | while read -r c; do
+              if [ -x "$c" ]; then echo "$c"; break; fi
+            done | head -1
+          }
+          pick_emu_glob() {
+            find "$1" \( -name 'emulator-*.exe' -o -name 'qemu-system-*.exe' \) \( -type f -o -type l \) 2>/dev/null | while read -r c; do
+              case "$c" in *.json|*.log) continue;; esac
+              if [ -x "$c" ]; then echo "$c"; break; fi
+            done | head -1
+          }
+          EMU=""
+          for ROOT in "$HOME/.pico" "$HOME/Library/PICO/sdk" "$HOME/AppData/Local/PICO/sdk" "$HOME/AppData/Roaming/PICO/sdk" "${PICO_HOME:-}"; do
+            [ -n "$ROOT" ] && [ -d "$ROOT" ] || continue
+            EMU="$(pick_emu "$ROOT" || true)"
+            [ -n "$EMU" ] && break
+          done
+          if [ -z "$EMU" ]; then
+            for ROOT in "$HOME/.pico" "$HOME/Library/PICO/sdk" "$HOME/AppData/Local/PICO/sdk" "$HOME/AppData/Roaming/PICO/sdk" "${PICO_HOME:-}"; do
+              [ -n "$ROOT" ] && [ -d "$ROOT" ] || continue
+              EMU="$(pick_emu_glob "$ROOT" || true)"
+              [ -n "$EMU" ] && break
+            done
+          fi
+          if [ -z "$EMU" ]; then
+            echo "EMULATOR BINARY NOT FOUND: searched for emulator.exe / emulator-*.exe / qemu-system-*.exe under \$HOME/.pico, \$HOME/Library/PICO/sdk, \$HOME/AppData/Local/PICO/sdk, \$HOME/AppData/Roaming/PICO/sdk, \$PICO_HOME"
+            exit 1
+          fi
+          echo "emu=$EMU" >> "$GITHUB_OUTPUT"
+          echo "emulator binary: $EMU"
+          ls -la "$EMU" || true
+          echo "--- searching for adb ---"
+          ADB=""
+          if command -v adb >/dev/null 2>&1; then ADB="$(command -v adb)"; echo "adb on PATH: $ADB"; fi
+          if [ -z "$ADB" ]; then
+            for ROOT in "$AH" "$ASR" /c/Android/android-sdk "$HOME/AppData/Local/Android/Sdk" "$HOME/.pico" "${PICO_HOME:-}"; do
+              [ -n "$ROOT" ] && [ -d "$ROOT" ] || continue
+              ADB="$(find "$ROOT" -path '*platform-tools/adb.exe' \( -type f -o -type l \) 2>/dev/null | head -1 || true)"
+              [ -n "$ADB" ] && break
+            done
+          fi
+          if [ -z "$ADB" ]; then
+            echo "adb NOT FOUND: checked PATH, \$ANDROID_HOME, \$ANDROID_SDK_ROOT, /c/Android/android-sdk, \$HOME/AppData/Local/Android/Sdk, \$HOME/.pico, \$PICO_HOME"
+            exit 1
+          fi
+          dirname "$ADB" >> "$GITHUB_PATH"
+          echo "adb: $ADB"
+          # Key diagnostic: prints whether WHPX (or another accelerator) is
+          # available on this runner. Runs BEFORE the boot step so a missing
+          # WHPX is visible even if -accel on then fails fast.
+          "$EMU" -accel-check || true
+
+      # ---- Stage B (probe): start the emulator binary directly, WHPX enforced ----
+      # (shell: bash.) -accel on FAILS FAST if WHPX is unavailable, instead of
+      # silently falling back to TCG and burning the 30-min wait. -gpu
+      # swiftshader_indirect: the runner has no GPU (PICO's FAQ wants 8 GB
+      # GPU memory); software rendering is slow but sufficient for a boot +
+      # screenshot probe. v2 log capture: the emulator's own -logfile
+      # (ABSOLUTE Windows-form path) AND the process stdout/stderr redirect
+      # are SEPARATE files — in run #1 the single redirected log was EMPTY at
+      # every checkpoint, so on Windows the emulator evidently writes nothing
+      # to stdout/stderr and -logfile is the only channel that can carry its
+      # own log. Both files are tailed at every checkpoint and in Diagnostics
+      # and uploaded as artifacts; if both stay empty the workflow says so
+      # explicitly instead of printing a silent blank tail.
+      - name: Start emulator with WHPX and wait for boot
+        timeout-minutes: 45
+        shell: bash
+        run: |
+          EMU="${{ steps.tools.outputs.emu }}"
+          WORKSPACE="$(pwd)"
+          LOG="$WORKSPACE/emu-win.log"
+          LOG_WIN="$(cygpath -w "$LOG")"
+          OUTLOG="$WORKSPACE/emu-win-stdout.log"
+          tail_both() {
+            for F in "$LOG" "$OUTLOG"; do
+              if [ -s "$F" ]; then echo "--- tail -$1 $F ---"; tail -"$1" "$F" || true;
+              else echo "--- $F is EMPTY or MISSING (no emulator log output there) ---"; fi
+            done
+          }
+          # Guard: `timeout` is coreutils, shipped with Git Bash — but if it
+          # is ever absent, fall back to running the command directly rather
+          # than failing every adb call.
+          TO() { if command -v timeout >/dev/null 2>&1; then timeout 30 "$@"; else "$@"; fi; }
+          echo "starting: $EMU -avd SpaceProgram_Smoke -no-snapshot -no-window -no-audio -accel on -gpu swiftshader_indirect -memory 4096 -logfile $LOG_WIN"
+          "$EMU" -avd SpaceProgram_Smoke -no-snapshot -no-window -no-audio -accel on -gpu swiftshader_indirect -memory 4096 -logfile "$LOG_WIN" > "$OUTLOG" 2>&1 &
+          echo "emulator launched in background (WHPX enforced via -accel on)"
+          for i in $(seq 1 180); do
+            if TO adb devices 2>/dev/null | grep -q emulator; then
+              if [ "$(TO adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+                echo "BOOT COMPLETE (WHPX) after ~$((i * 10))s"
+                TO adb shell getprop ro.build.version.release || true
+                TO adb shell pm list packages 2>/dev/null | grep -i pico | head -10 || true
+                exit 0
+              fi
+            fi
+            if [ $((i % 60)) -eq 0 ]; then
+              echo "--- still waiting, ${i}0s elapsed ---"
+              TO adb devices || true
+              pico-cli emulator status || true
+              tail_both 5
+            fi
+            sleep 10
+          done
+          echo "EMULATOR DID NOT BOOT (WHPX) within 30 minutes"
+          tail_both 100
+          pico-cli emulator status || true
+          exit 1
+
+      # ---- Stage C: War-Room APK download + install + launch (only if boot passed) ----
+      # (shell: bash.) The APK is the verified W4 build (55/55 tests, clean
+      # copy). NOTE: this download link EXPIRES 28 Nov 2026 23:35 UTC — if
+      # the probe runs after that, re-host the APK and update this URL.
+      - name: Download War-Room APK (prebuilt W4)
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          curl -L -o war-room.apk "https://muse.ai/files/1454266777763756/1167376662419153/bjhksxk50xuytzb6q90sbm1s/app-debug.apk"
+          ls -la war-room.apk
+          SIZE="$(wc -c < war-room.apk | tr -d ' ')"
+          echo "size: $SIZE bytes (expected 11399639)"
+          [ "$SIZE" = "11399639" ] || { echo "SIZE MISMATCH: expected 11399639, got $SIZE"; exit 1; }
+          echo "f1ac339fb812d42feffa3249d2c702d0  war-room.apk" | md5sum -c -
+
+      - name: Install and launch War-Room on emulator
+        shell: bash
+        timeout-minutes: 30
+        run: |
+          TO() { if command -v timeout >/dev/null 2>&1; then timeout 120 "$@"; else "$@"; fi; }
+          TO adb install -r war-room.apk
+          TO adb shell am start -n com.pico.warroom/.MainActivity
+          sleep 60
+          TO adb shell pidof com.pico.warroom
+          TO adb exec-out screencap -p > war-room.png
+          ls -la war-room.png
+
+      # ---- Diagnostics: always, capped (macOS run #3's 6h waste was an uncapped hang) ----
+      - name: Diagnostics
+        if: always()
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          TO60() { if command -v timeout >/dev/null 2>&1; then timeout 60 "$@"; else "$@"; fi; }
+          TO60 pico-cli emulator status || true
+          TO60 adb devices || true
+          TO60 adb logcat -d -t 300 || true
+          for F in "$(pwd)/emu-win.log" "$(pwd)/emu-win-stdout.log"; do
+            if [ -s "$F" ]; then echo "--- tail -60 $F ---"; tail -60 "$F" || true;
+            else echo "--- $F is EMPTY or MISSING (the emulator wrote no log output there) ---"; fi
+          done
+          echo "--- other emulator/avd logs under HOME (bounded, first 3 files) ---"
+          FOUND="$(TO60 find "$HOME/.android" "$HOME/.pico" -maxdepth 4 -name '*.log' 2>/dev/null | head -3 || true)"
+          if [ -n "$FOUND" ]; then
+            echo "$FOUND"
+            echo "$FOUND" | while read -r LF; do echo "--- tail -20 $LF ---"; tail -20 "$LF" || true; done
+          else
+            echo "no other emulator/avd *.log files found under \$HOME/.android or \$HOME/.pico"
+          fi
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: step0-windows-evidence
+          path: |
+            war-room.png
+            emu-win.log
+            emu-win-stdout.log
+          if-no-files-found: warn

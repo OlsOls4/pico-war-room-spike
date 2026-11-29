@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gridkeeper — 60s legibility spike (Pico Space Program)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #05070d; color: #e8eef7; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; min-height: 100vh; padding: 10px 20px 16px; }
+  .banner { background: #3a2b00; border: 1px solid #8a6d1a; color: #ffd970; padding: 6px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 8px; }
+  .lookfor { background: #0e1a2e; border: 1px solid #274a75; color: #a9c8ee; padding: 6px 12px; border-radius: 8px; font-size: 14px; margin-bottom: 10px; }
+  h1 { font-size: 24px; margin-bottom: 2px; }
+  .sub { color: #93a5bd; font-size: 15px; margin-bottom: 10px; }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  button { background: #1d5fd6; color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; font-size: 16px; cursor: pointer; }
+  button.secondary { background: #22314d; }
+  button:disabled { opacity: .45; cursor: default; }
+  .timer { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; margin-left: auto; }
+  .caption { background: #101a2c; border-left: 4px solid #1d5fd6; padding: 8px 14px; font-size: 18px; min-height: 48px; margin-bottom: 10px; border-radius: 0 8px 8px 0; }
+  .stage { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+  .panel { background: #0a0f1c; border: 1px solid #22314d; border-radius: 12px; padding: 12px; }
+  .panel h2 { font-size: 17px; color: #93a5bd; margin-bottom: 10px; text-transform: uppercase; letter-spacing: .05em; }
+  svg { width: 100%; height: auto; max-height: 400px; display: block; background: #070b16; border-radius: 10px; }
+  .feed { stroke: #3a5a86; stroke-width: 3; cursor: pointer; }
+  .feed-hit { stroke: rgba(0,0,0,0); stroke-width: 16; cursor: pointer; }
+  .feed.suggested { stroke: #ffd970; stroke-width: 8; stroke-dasharray: 12 7; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(255, 217, 112, .9)); animation: dash 1s linear infinite; }
+  .feed.rerouted { stroke: #2fbf71; stroke-width: 6; stroke-dasharray: none; animation: none; }
+  @keyframes dash { to { stroke-dashoffset: -16; } }
+  .node { fill: #1c2c47; stroke: #5b8fd6; stroke-width: 2; }
+  .node.fault { fill: #4a0d0d; stroke: #ff5a5a; }
+  .node.ok { fill: #0d2b1d; stroke: #2fbf71; }
+  .nodelabel { fill: #dbe7f7; font-size: 15px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+  .light { fill: #ffd970; }
+  .light.off { fill: #2a3345; }
+  .status { font-size: 18px; margin-top: 10px; min-height: 28px; }
+  .status b { color: #ffd970; }
+  .agent { background: #12233c; border: 1px solid #2c4a72; border-radius: 10px; padding: 14px; font-size: 18px; line-height: 1.5; min-height: 104px; }
+  .agent .tag { font-size: 13px; color: #93a5bd; text-transform: uppercase; letter-spacing: .05em; display: block; margin-bottom: 6px; }
+  .agent .pred { color: #ffd970; font-weight: 700; }
+  .agent .sugg { color: #7dff9e; font-weight: 700; }
+  .cause { background: #241c08; border: 1px solid #8a6d1a; border-left: 4px solid #ffd970; color: #ffd970; padding: 8px 10px; border-radius: 8px; font-size: 15px; line-height: 1.4; margin-bottom: 8px; }
+  .log { margin-top: 12px; font-size: 15px; color: #b9cdf0; line-height: 1.6; max-height: 132px; overflow-y: auto; }
+  .log div { border-bottom: 1px solid #1a2740; padding: 3px 0; }
+  .legend { font-size: 14px; color: #93a5bd; margin-top: 10px; line-height: 1.6; }
+  .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 6px; vertical-align: -2px; }
+  #selftest { margin-top: 14px; font-family: ui-monospace, monospace; font-size: 14px; white-space: pre-wrap; background: #000; color: #7dff9e; padding: 10px; border-radius: 8px; display: none; }
+  @media (max-width: 760px) { .stage { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="banner">CONCEPT-LEGIBILITY PROTOTYPE — not the real app. It tests whether the idea reads in 60 seconds on a flat screen. It proves nothing about emulator performance or XR behaviour.</div>
+<div class="lookfor"><b>What to look for:</b> can a cold viewer narrate cause → intervention → outcome in 60 seconds? Can you tell <i>why</i> the cascade happened and <i>why</i> the reroute fixed it — or is it just a pretty toy?</div>
+<h1>GRIDKEEPER — keep a city grid alive as it cascades</h1>
+<p class="sub">Night city grid. A fault cascades substation to substation and streetlights die in sequence. The AI co-pilot predicts the next hop and suggests one reroute. You grab the feed and reroute it — the lights come back.</p>
+
+<div class="controls">
+  <button id="playBtn">▶ Play 60s demo</button>
+  <button id="startBtn" class="secondary">Start cascade</button>
+  <button id="replayBtn" class="secondary">↻ Replay cascade</button>
+  <button id="switchBtn" class="secondary">⇄ Switch scenario</button>
+  <span class="timer" id="timer">0:00 / 1:00</span>
+</div>
+<div class="caption" id="caption">Press “Play 60s demo” — or start the cascade yourself and click the gold dashed feed when the agent suggests it.</div>
+
+<div class="stage">
+  <div class="panel">
+    <h2 id="scenarioTitle">Scenario 1 — Storm: lightning strike, North-2</h2>
+    <svg id="grid" viewBox="0 0 640 400" role="img" aria-label="City grid schematic with substations, feeds and streetlights"></svg>
+    <div class="status" id="status">Grid healthy. <b>48/48</b> streetlights on.</div>
+    <div class="legend">
+      <i style="background:#ffd970"></i> streetlight on &nbsp;
+      <i style="background:#2a3345"></i> streetlight out &nbsp;
+      <i style="background:#ff5a5a"></i> faulted substation &nbsp;
+      <i style="background:#2fbf71"></i> recovered &nbsp;
+      <span style="color:#ffd970">┄┄ gold dashed feed = agent's suggested reroute (click it)</span>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>AI co-pilot</h2>
+    <div class="agent" id="agent"><span class="tag">Agent · watching the grid</span>All feeds nominal. Cascade risk low. I will call out the next hop the moment a fault appears.</div>
+    <h2 style="margin-top:14px;">Event log</h2>
+    <div class="cause" id="cause"></div>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<div id="selftest"></div>
+
+<script>
+"use strict";
+const TEST = new URLSearchParams(location.search).has("selftest");
+const D = TEST ? 30 : 1;
+const sleep = ms => new Promise(r => setTimeout(r, ms / D));
+
+const NODES = {
+  "N1": { x: 110, y: 80,  label: "North-1" },
+  "N2": { x: 320, y: 70,  label: "North-2" },
+  "E1": { x: 530, y: 130, label: "East-1" },
+  "C":  { x: 320, y: 210, label: "Central" },
+  "W1": { x: 110, y: 250, label: "West-1" },
+  "S3": { x: 320, y: 330, label: "South-3" }
+};
+const FEEDS = [
+  { id: "f-N1-N2", a: "N1", b: "N2" }, { id: "f-N2-E1", a: "N2", b: "E1" },
+  { id: "f-N2-C",  a: "N2", b: "C" },  { id: "f-E1-C", a: "E1", b: "C" },
+  { id: "f-C-S3",  a: "C",  b: "S3" }, { id: "f-C-W1", a: "C",  b: "W1" },
+  { id: "f-N1-W1", a: "N1", b: "W1" }, { id: "f-W1-S3", a: "W1", b: "S3" }
+];
+const SCENARIOS = [
+  { name: "Scenario 1 — Storm: lightning strike, North-2",
+    start: "N2", path: ["N2", "E1", "C", "S3", "W1"],
+    suggestFeed: "f-C-S3", suggestText: "feed South-3 → Central (bypass the faulted trunk)",
+    cause: "Lightning struck North-2. Overload is walking the trunk feed toward Central." },
+  { name: "Scenario 2 — Heatwave: overload, South-3",
+    start: "S3", path: ["S3", "C", "W1", "N1", "N2"],
+    suggestFeed: "f-W1-S3", suggestText: "feed West-1 → South-3 (shed load off the South trunk)",
+    cause: "Heatwave demand overloaded South-3. The surge is climbing toward Central." }
+];
+
+let sIdx = 0, state = "idle", faultStep = 0, stoppedLabel = "", timerId = null, elapsed = 0, cascadeToken = 0;
+let demoMode = false;
+// Demo pacing is slower than manual play so the fault → reroute → recovery arc
+// fills the 60s demo without dead air; manual cascade/recovery keep the original pacing.
+const hopMs = () => demoMode ? 4000 : 2600;
+const recMs = () => demoMode ? 8000 : 900;
+const $ = id => document.getElementById(id);
+const svg = $("grid"), agentEl = $("agent"), logEl = $("log"), statusEl = $("status"), captionEl = $("caption");
+
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+
+function buildGrid() {
+  svg.innerHTML = "";
+  FEEDS.forEach(f => {
+    const a = NODES[f.a], b = NODES[f.b];
+    svg.appendChild(el("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: "feed", id: f.id }));
+    const hit = el("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: "feed-hit", "data-feed": f.id });
+    hit.addEventListener("click", () => clickFeed(f.id));
+    svg.appendChild(hit);
+  });
+  Object.entries(NODES).forEach(([id, n]) => {
+    // 8 streetlights clustered around each substation
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      svg.appendChild(el("circle", { cx: n.x + Math.cos(ang) * 52, cy: n.y + Math.sin(ang) * 38, r: 5, class: "light", "data-zone": id }));
+    }
+    svg.appendChild(el("circle", { cx: n.x, cy: n.y, r: 24, class: "node", id: "node-" + id }));
+    const t = el("text", { x: n.x, y: n.y + 5, class: "nodelabel" }); t.textContent = n.label; svg.appendChild(t);
+  });
+}
+function log(msg) { const d = document.createElement("div"); d.textContent = msg; logEl.prepend(d); }
+function lightsOut() { return svg.querySelectorAll(".light.off").length; }
+function updateStatus() {
+  const out = lightsOut();
+  statusEl.innerHTML = state === "recovered"
+    ? "Grid recovered. <b>48/48</b> streetlights back on — cascade stopped at " + stoppedLabel + "."
+    : state === "blackout"
+    ? "Full blackout. <b>" + (48 - out) + "/48</b> lights on. Replay and reroute earlier."
+    : "Grid " + (state === "cascading" ? "cascading" : state === "recovering" ? "recovering" : "healthy") + ". <b>" + (48 - out) + "/48</b> streetlights on.";
+}
+function setNode(id, cls) { const n = $("node-" + id); if (n) n.setAttribute("class", "node " + cls); }
+function setZone(id, off) {
+  svg.querySelectorAll('.light[data-zone="' + id + '"]').forEach(l => l.classList.toggle("off", off));
+}
+function resetGrid() {
+  cascadeToken++;
+  state = "idle"; faultStep = 0; stoppedLabel = "";
+  Object.keys(NODES).forEach(id => { setNode(id, ""); setZone(id, false); });
+  FEEDS.forEach(f => { const e = $(f.id); if (e) e.setAttribute("class", "feed"); });
+  logEl.innerHTML = "";
+  agentEl.innerHTML = '<span class="tag">Agent · watching the grid</span>All feeds nominal. Cascade risk low. I will call out the next hop the moment a fault appears.';
+  $("scenarioTitle").textContent = SCENARIOS[sIdx].name;
+  $("cause").textContent = "Cause: " + SCENARIOS[sIdx].cause; // pinned: never scrolls away
+  updateStatus();
+}
+function suggest() {
+  const sc = SCENARIOS[sIdx];
+  const f = $(sc.suggestFeed); if (f) f.setAttribute("class", "feed suggested");
+  agentEl.innerHTML = '<span class="tag">Agent · predicting</span><span class="pred">Predicted next hop: ' +
+    NODES[sc.path[Math.min(faultStep + 1, sc.path.length - 1)]].label + '.</span><br>Suggested reroute: <span class="sugg">' +
+    sc.suggestText + '</span> — click the gold dashed feed.';
+}
+async function runCascade() {
+  if (state === "cascading") return;
+  resetGrid();
+  const sc = SCENARIOS[sIdx], token = cascadeToken;
+  state = "cascading";
+  log("⚡ " + sc.cause);
+  captionEl.textContent = "Fault at " + NODES[sc.start].label + " — watch the lights die substation by substation.";
+  // Local loop index: a stale loop's for-update must never touch shared state —
+  // the previous cascade's pending step++ used to skip a hop in the new cascade.
+  for (let i = 0; i < sc.path.length; i++) {
+    if (token !== cascadeToken || state !== "cascading") return;
+    const id = sc.path[i];
+    setNode(id, "fault"); setZone(id, true);
+    faultStep = i;
+    log("✖ " + NODES[id].label + " faulted — its streetlights went dark (" + lightsOut() + "/48 out).");
+    updateStatus();
+    suggest(); // agent speaks up at the fault start and updates the prediction every hop
+    await sleep(hopMs());
+  }
+  if (token !== cascadeToken || state !== "cascading") return;
+  state = "blackout";
+  agentEl.innerHTML = '<span class="tag">Agent · too late</span>The cascade reached every substation. Replay and take the suggested reroute earlier.';
+  captionEl.textContent = "Full blackout — the reroute came too late. Replay and grab the gold feed when the agent calls it.";
+  updateStatus();
+}
+function clickFeed(feedId) {
+  const sc = SCENARIOS[sIdx];
+  if (state !== "cascading") { log("— feed clicked while grid is " + state + "; nothing to reroute."); return; }
+  if (feedId !== sc.suggestFeed) {
+    log("↪ Reroute attempted on the wrong feed — cascade continues. The agent's gold feed is the one that bypasses the fault.");
+    captionEl.textContent = "Wrong feed — the cascade continues. Follow the agent's gold dashed feed.";
+    return;
+  }
+  reroute(feedId);
+}
+async function reroute(feedId) {
+  const token = ++cascadeToken;
+  state = "recovering";
+  const f = $(feedId); if (f) f.setAttribute("class", "feed rerouted");
+  const sc = SCENARIOS[sIdx];
+  stoppedLabel = NODES[sc.path[faultStep]].label; // last node that actually faulted
+  log("✓ Rerouted via " + sc.suggestText + " — load shed off the faulted trunk.");
+  agentEl.innerHTML = '<span class="tag">Agent · reroute confirmed</span>Reroute holding. Feeding the dark zones back from the healthy trunk — lights returning.';
+  captionEl.textContent = "Reroute taken — lights come back substation by substation. Cause → intervention → outcome.";
+  const done = sc.path.slice(0, faultStep + 1).reverse();
+  for (const id of done) {
+    if (token !== cascadeToken) return;
+    setNode(id, "ok"); setZone(id, false);
+    updateStatus(); // count must match the picture now, not after the next pause
+    await sleep(recMs());
+  }
+  state = "recovered";
+  agentEl.innerHTML = '<span class="tag">Agent · all clear</span>All 48 lights back. The cascade stopped at ' + stoppedLabel + ' — the reroute held.';
+  log("✓ All zones back. Cascade stopped at " + stoppedLabel + ".");
+  updateStatus();
+}
+
+// Demo captions, built from the current scenario so they can only describe what
+// the picture is actually showing at that second — no rescue claimed before it is visible.
+// Demo timeline (demo pacing: 4s hops, 8s/zone recovery): fault 0:00, hops 0:04/0:08,
+// auto-reroute 0:10, zones back 0:10/0:18/0:26, stable 0:34.
+function demoBeats() {
+  const sc = SCENARIOS[sIdx];
+  const L = sc.path.map(id => NODES[id].label);
+  return [
+    [0, "0:00 — Fault strikes " + L[0] + ". Its 8 streetlights go dark; the agent predicts " + L[1] + " next."],
+    [4, "0:04 — " + L[1] + " faults. The cascade is walking the trunk — the agent holds the reroute call."],
+    [8, "0:08 — " + L[2] + " faults. Next hop would be " + L[3] + " — the agent's gold feed is the bypass."],
+    [11, "0:11 — Reroute taken on the gold feed. " + L[2] + "'s lights come back first."],
+    [18, "0:18 — " + L[1] + "'s lights return. The reroute is feeding the dark zones back."],
+    [26, "0:26 — " + L[0] + "'s lights return — all 48 back on. The cascade stopped at " + L[2] + "."],
+    [34, "0:34 — Grid stable at 48/48. Cause → intervention → outcome."],
+    [45, "0:45 — Still stable. The reroute held — no second cascade."]
+  ];
+}
+function stopTimer() { if (timerId) clearInterval(timerId); timerId = null; demoMode = false; }
+async function playDemo() {
+  stopTimer();
+  demoMode = true; // slower pacing so the fault → reroute → recovery arc fills the 60s
+  $("playBtn").disabled = true;
+  elapsed = 0;
+  const beats = demoBeats();
+  timerId = setInterval(() => {
+    elapsed++;
+    $("timer").textContent = "0:" + String(elapsed).padStart(2, "0") + " / 1:00";
+    const beat = [...beats].reverse().find(b => elapsed >= b[0]);
+    if (beat) captionEl.textContent = beat[1];
+    if (elapsed >= 60) { stopTimer(); $("playBtn").disabled = false; captionEl.textContent = "1:00 — Done. Could you narrate cause → intervention → outcome? That is the whole test."; }
+  }, 1000 / D);
+  const p = runCascade();
+  await sleep(10000); // auto-take the suggested reroute at ~0:10, mid-cascade (after 3 hops)
+  if (state === "cascading") reroute(SCENARIOS[sIdx].suggestFeed);
+  await p;
+}
+$("playBtn").addEventListener("click", playDemo);
+$("startBtn").addEventListener("click", runCascade);
+$("replayBtn").addEventListener("click", () => { stopTimer(); $("playBtn").disabled = false; runCascade(); });
+$("switchBtn").addEventListener("click", () => {
+  stopTimer(); $("playBtn").disabled = false;
+  sIdx = (sIdx + 1) % SCENARIOS.length; resetGrid();
+  captionEl.textContent = "Switched to " + SCENARIOS[sIdx].name + ". Start the cascade.";
+});
+
+buildGrid(); resetGrid();
+if (new URLSearchParams(location.search).has("autoplay") && !TEST) playDemo(); // test hook, mirrors ?selftest=1
+
+// ---- self-test (?selftest=1) ----
+async function selfTest() {
+  const out = []; const ok = (n, c) => out.push((c ? "PASS" : "FAIL") + " " + n);
+  const box = $("selftest"); box.style.display = "block";
+  try {
+    ok("grid builds 6 substations", Object.keys(NODES).every(id => $("node-" + id)));
+    ok("48 streetlights, all on", svg.querySelectorAll(".light").length === 48 && lightsOut() === 0);
+    ok("8 feeds present", FEEDS.every(f => $(f.id)));
+    const p = runCascade();
+    await sleep(6000); // two hops in
+    ok("cascade darkens lights", lightsOut() > 0);
+    ok("agent suggests a feed after hop 2", document.querySelector(".feed.suggested") !== null);
+    const wrong = FEEDS.find(f => f.id !== SCENARIOS[0].suggestFeed).id;
+    clickFeed(wrong);
+    ok("wrong feed does not stop cascade", state === "cascading");
+    clickFeed(SCENARIOS[0].suggestFeed);
+    await sleep(6000);
+    ok("correct reroute recovers all lights", lightsOut() === 0 && state === "recovered");
+    ok("rerouted feed shown green", $(SCENARIOS[0].suggestFeed).getAttribute("class").includes("rerouted"));
+    $("switchBtn").click();
+    ok("scenario 2 loads with different start", $("scenarioTitle").textContent.includes("Heatwave"));
+    ok("scenario 2 suggests a different feed", SCENARIOS[1].suggestFeed !== SCENARIOS[0].suggestFeed);
+    const p2 = runCascade();
+    await sleep(6000);
+    ok("scenario 2 cascade darkens lights", lightsOut() > 0);
+    clickFeed(SCENARIOS[1].suggestFeed);
+    await sleep(6000);
+    ok("scenario 2 reroute recovers", lightsOut() === 0 && state === "recovered");
+    $("replayBtn").click();
+    await sleep(3000);
+    ok("replay restarts cascade", state === "cascading" && lightsOut() > 0);
+    // auto-demo path ("Play 60s demo"): reroute must land mid-cascade, ~0:10
+    resetGrid();
+    playDemo();
+    await sleep(5000); // demo t≈5: cascade mid-flight
+    ok("auto demo: fault + prediction visible by 0:05", state === "cascading" && lightsOut() > 0 && document.querySelector(".feed.suggested") !== null);
+    ok("auto demo: agent speaks up at fault start", agentEl.textContent.includes("Predicted next hop"));
+    ok("auto demo: caption claims no rescue before it happens", !/come back|Reroute taken|back on/i.test(captionEl.textContent));
+    await sleep(6000); // demo t≈11: auto-reroute fired at 0:10
+    ok("auto demo: reroute fires mid-cascade ~0:10", state === "recovering" && $(SCENARIOS[sIdx].suggestFeed).getAttribute("class").includes("rerouted"));
+    await sleep(9000); // demo t≈20: lights returning
+    ok("auto demo: lights returning by 0:20", lightsOut() < 24 && lightsOut() > 0);
+    await sleep(20000); // demo t≈40: recovered, no blackout
+    ok("auto demo: all lights back, no blackout", state === "recovered" && lightsOut() === 0);
+  } catch (e) { out.push("ERROR " + e.message); }
+  box.textContent = "SELFTEST gridkeeper\n" + out.join("\n") + "\n" + (out.every(l => l.startsWith("PASS")) ? "ALL PASS" : "SOME FAILED");
+  document.title = out.every(l => l.startsWith("PASS")) ? "SELFTEST ALL PASS" : "SELFTEST SOME FAILED";
+}
+if (TEST) selfTest();
+</script>
+</body>
+</html>

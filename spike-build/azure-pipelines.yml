@@ -1,0 +1,228 @@
+# Pico War-Room — Step 0 on Azure DevOps (prepared 26 Nov 2026, NOT yet created)
+#
+# Why this file exists: the standard GitHub macOS runner cannot boot the
+# PICO emulator — macOS denies Hypervisor Framework creation inside the
+# runner VM (`failed to initialize HVF: Invalid argument`,
+# `HVF error: HV_UNSUPPORTED`, `hypervisor_runtime_denied`; emulator died
+# instantly, run #3). Azure DevOps Microsoft-hosted macOS agents are the
+# other free macOS CI: Microsoft's own Android doc says "If you're using a
+# Microsoft-hosted agent, use the macOS agent image with the Android
+# emulator. Current Android emulators require hardware acceleration to
+# start." (learn.microsoft.com, Azure Pipelines / Android). BUT the same
+# runner-images issue that bites GitHub also bites Azure on ARM64:
+# actions/runner-images#9472 — macos-13-arm64 fails with HV_UNSUPPORTED on
+# Azure DevOps too. The Intel macOS images are the ones where the Android
+# emulator is reported working (physical Mac Pros, HVF available).
+#
+# Therefore this pipeline uses `macOS-26` — the current Intel macOS image
+# on Azure Pipelines (macOS-14 was removed 23 Nov 2026; macOS-latest is
+# ARM64). CAVEAT: the PICO emulator is an aarch64 guest
+# (qemu-system-aarch64, arm64-only sample), and HVF on an Intel host only
+# accelerates x86_64 guests — so the emulator will run under TCG software
+# emulation here, exactly like the GitHub `-accel off` probe. The boot wait
+# is 90 minutes for that reason. If it boots, it proves the TCG route on a
+# second free host; it does NOT prove a fast emulator.
+#
+# Free tier (Microsoft Learn, "Microsoft-hosted agents", checked 26 Nov 2026):
+# - Public project: 10 free Microsoft-hosted parallel jobs, up to 360 min
+#   each, NO overall monthly time limit.
+# - Private project: 1 free parallel job, up to 60 min each, 1,800 min/month.
+# This repo is public, so the public-project terms apply — $0.
+#
+# HUMAN STEP (one-time, ~5 min, cannot be done by the agent): create the
+# Azure DevOps organisation + public project and connect this repo, then
+# create the pipeline from this file. Sign-in can use a Microsoft account
+# or the GitHub account OlsOls4. No spend, no card required for the public
+# free tier. Until that is done this file is inert.
+#
+# Jobs:
+#   1. step0_tcg (macOS-26, Intel) — the full Step 0 stages on macOS:
+#      pico-cli install, setup (Cursor only — the runner has no
+#      claude/codex/copilot/trae CLIs, and they must not be installed:
+#      they would demand sign-ins), doctor, emulator install/create,
+#      direct emulator-binary start with -accel off (pico-cli has no flag
+#      for it), 90-min boot wait, WelcomeSpace build/install/launch.
+#
+# NOTE (26 Nov 2026): there is NO Linux apk_build job in this file any
+# more. It was removed because the WelcomeSpace sample cannot build on
+# Linux: its :editor-asset module applies com.pico.spatial.tools 6.2.2,
+# which on apply demands a Spatial Editor install — macOS/Windows only
+# ("Spatial Tools is not installed..."; `pico-cli editor install`
+# refuses Linux). Proven in the VM 26 Nov 2026; the ubuntu-latest job
+# failed at the same check. The APK build therefore lives on the macOS
+# job below, which installs the Spatial Editor first (`pico-cli editor
+# install -y` — a plain download per the CLI help, no sign-in flags;
+# UNPROVEN in CI). If the W2 spike proves a libraries-only War-Room
+# project builds on Linux (spike-build/w2-spike/), a Linux job can be
+# re-added for THAT project — never for WelcomeSpace.
+#
+# Hardening vs GitHub run #3: job timeout 120 min; Diagnostics capped at
+# 10 min; every adb command wrapped in `timeout 30` (run #3's 6h waste was
+# a bare `adb devices` hanging forever); emulator logs published as
+# artifacts on failure.
+#
+# NOTE: Azure Pipelines YAML uses `vmImage` labels, not GitHub's
+# `runs-on`. `macOS-26` is the Intel image; do NOT use `macOS-latest`
+# (ARM64, same HVF wall as GitHub) or `macOS-15` (ARM64).
+
+trigger:
+  - main
+
+jobs:
+  - job: step0_tcg
+    displayName: 'Step 0 TCG probe (macOS-26 Intel)'
+    timeoutInMinutes: 120
+    pool:
+      vmImage: 'macOS-26'
+    steps:
+      - task: NodeTool@0
+        inputs:
+          versionSpec: '20.x'
+        displayName: 'Set up Node 20'
+      - task: JavaToolInstaller@0
+        inputs:
+          versionSpec: '21'
+          jdkArchitectureOption: 'x64'
+          jdkSourceOption: 'PreInstalled'
+        displayName: 'Set up JDK 21'
+      - bash: |
+          uname -m; sw_vers; sysctl -n hw.ncpu; sysctl -n hw.memsize
+          node --version; npm --version
+        displayName: 'Host facts'
+      - bash: |
+          npm install -g @picoxr/pico-cli
+          pico-cli --version
+        displayName: 'Install PICO CLI'
+      - bash: pico-cli setup --region row --yes --agent-tool cursor
+        timeoutInMinutes: 10
+        displayName: 'pico-cli setup (Cursor only)'
+      - bash: pico-cli doctor || true
+        displayName: 'pico-cli doctor'
+        continueOnError: true
+      - bash: pico-cli emulator install -y
+        timeoutInMinutes: 60
+        displayName: 'Install PICO emulator bundle'
+      - bash: pico-cli emulator create --avd SpaceProgram_Smoke -y
+        timeoutInMinutes: 30
+        displayName: 'Create AVD'
+      # Same locate-step fix as the GitHub TCG probe (run #1 died here in
+      # 1 s on 26 Nov; run #2 the same way in 2 s). Run #2's step logs
+      # (browser read, 26 Nov 18:23-18:29 GMT) prove the cause — NOT
+      # depth/symlink/name (that guess was wrong): the bundle installs to
+      # $HOME/Library/PICO/sdk/6.2/emulator, never under $HOME/.pico, and
+      # PICO_HOME is configured there but NOT exported into the shell.
+      # This step exports PICO_HOME (persisted via ##vso[task.setvariable]
+      # so later steps see it), searches $HOME/Library/PICO/sdk as a root,
+      # and prints its tree alongside the .pico tree.
+      - bash: |
+          echo "HOME=$HOME PICO_HOME=${PICO_HOME:-<unset>} ANDROID_HOME=${ANDROID_HOME:-<unset>} ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-<unset>}"
+          # Run #2 logs proved the bundle installs to $HOME/Library/PICO/sdk
+          # (PICO_HOME configured there) but PICO_HOME is NOT exported into
+          # the shell. Export it here and persist it for later steps.
+          if [ -z "${PICO_HOME:-}" ]; then
+            export PICO_HOME="$HOME/Library/PICO/sdk"
+            echo "##vso[task.setvariable variable=PICO_HOME]$HOME/Library/PICO/sdk"
+            echo "PICO_HOME was unset; exported and persisted: $PICO_HOME"
+          fi
+          echo "--- .pico tree (first 80 lines) ---"
+          find "$HOME/.pico" 2>/dev/null | head -80 || true
+          echo "--- Library/PICO/sdk tree (first 80 lines) ---"
+          find "$HOME/Library/PICO/sdk" 2>/dev/null | head -80 || true
+          if [ -n "${PICO_HOME:-}" ] && [ "$PICO_HOME" != "$HOME/.pico" ] && [ "$PICO_HOME" != "$HOME/Library/PICO/sdk" ]; then
+            echo "--- PICO_HOME tree (first 80 lines) ---"
+            find "$PICO_HOME" 2>/dev/null | head -80 || true
+          fi
+          echo "--- CLI view ---"
+          pico-cli emulator list || true
+          pico-cli emulator status || true
+          EMU=""
+          for root in "$HOME/.pico" "$HOME/Library/PICO/sdk" "${PICO_HOME:-}" "$HOME/.picoxr"; do
+            [ -n "$root" ] && [ -d "$root" ] || continue
+            EMU="$(find "$root" \( -type f -o -type l \) -name emulator -perm -u+x 2>/dev/null | head -1)"
+            [ -n "$EMU" ] && break
+            EMU="$(find "$root" \( -type f -o -type l \) -name 'emulator-*' ! -name '*.json' ! -name '*.log' -perm -u+x 2>/dev/null | head -1)"
+            [ -n "$EMU" ] && break
+          done
+          if [ -z "$EMU" ]; then echo "EMULATOR BINARY NOT FOUND (searched \$HOME/.pico, \$HOME/Library/PICO/sdk, \$PICO_HOME, \$HOME/.picoxr)"; exit 1; fi
+          echo "##vso[task.setvariable variable=EMU]$EMU"
+          echo "emulator binary: $EMU"
+          ADB="$(command -v adb 2>/dev/null || true)"
+          if [ -z "$ADB" ]; then
+            for root in "$HOME/.pico" "${PICO_HOME:-}" "$HOME/Library/Android/sdk" "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" /usr/local/share/android-sdk; do
+              [ -n "$root" ] && [ -d "$root" ] || continue
+              ADB="$(find "$root" \( -type f -o -type l \) -path '*platform-tools/adb' 2>/dev/null | head -1)"
+              [ -n "$ADB" ] && break
+            done
+          fi
+          if [ -z "$ADB" ]; then echo "adb NOT FOUND"; exit 1; fi
+          echo "##vso[task.prependpath]$(dirname "$ADB")"
+          echo "adb: $ADB"
+          "$EMU" -accel-check || true
+        displayName: 'Locate emulator binary and adb (fail fast)'
+      - bash: |
+          echo "starting: $EMU -avd SpaceProgram_Smoke -no-snapshot -no-window -no-audio -accel off -gpu swiftshader_indirect -memory 4096"
+          "$EMU" -avd SpaceProgram_Smoke -no-snapshot -no-window -no-audio -accel off -gpu swiftshader_indirect -memory 4096 > /tmp/emu-tcg.log 2>&1 &
+          echo "emulator launched in background (TCG)"
+          for i in $(seq 1 540); do
+            if timeout 30 adb devices 2>/dev/null | grep -q emulator; then
+              if [ "$(timeout 30 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+                echo "BOOT COMPLETE (TCG) after ~$((i * 10))s"
+                timeout 30 adb shell getprop ro.build.version.release || true
+                exit 0
+              fi
+            fi
+            if [ $((i % 60)) -eq 0 ]; then
+              echo "--- still waiting, ${i}0s elapsed ---"
+              timeout 30 adb devices || true
+              timeout 30 pico-cli emulator status || true
+              tail -5 /tmp/emu-tcg.log || true
+            fi
+            sleep 10
+          done
+          echo "EMULATOR DID NOT BOOT (TCG) within 90 minutes"
+          tail -100 /tmp/emu-tcg.log || true
+          timeout 30 pico-cli emulator status || true
+          exit 1
+        timeoutInMinutes: 100
+        displayName: 'Start emulator with -accel off (TCG) and wait for boot'
+      # The WelcomeSpace build needs the Spatial Editor: its :editor-asset
+      # module applies com.pico.spatial.tools, which fails configuration
+      # without one ("Spatial Tools is not installed"). The editor is a
+      # plain download on macOS (no sign-in flags in the CLI help), but
+      # this install is UNPROVEN in CI — if it fails, the fallback is to
+      # build a libraries-only project (see the W2 spike) instead.
+      - bash: pico-cli editor install -y
+        timeoutInMinutes: 30
+        displayName: 'Install Spatial Editor (macOS only)'
+      - bash: |
+          git clone --depth 1 https://github.com/Pico-Developer/PICO-Spatial-SDK-Sample-WelcomeSpace.git sample-welcomespace
+          cd sample-welcomespace
+          ./gradlew assembleDebug --stacktrace
+          ls -la app/build/outputs/apk/debug/
+        timeoutInMinutes: 60
+        displayName: 'Build WelcomeSpace APK'
+      - bash: |
+          timeout 120 adb install -r sample-welcomespace/app/build/outputs/apk/debug/app-debug.apk
+          timeout 60 adb shell am start -n com.pico.spatial.sample.welcomespace/.platform.LaunchActivity
+          sleep 60
+          timeout 30 adb shell pidof com.pico.spatial.sample.welcomespace
+          timeout 60 adb exec-out screencap -p > /tmp/welcomespace.png
+          ls -la /tmp/welcomespace.png
+        timeoutInMinutes: 30
+        displayName: 'Install and launch on emulator'
+      - bash: |
+          timeout 60 pico-cli emulator status || true
+          timeout 60 adb devices || true
+          timeout 60 adb logcat -d -t 300 || true
+          tail -60 /tmp/emu-tcg.log || true
+        timeoutInMinutes: 10
+        displayName: 'Diagnostics (capped)'
+        condition: always()
+      - publish: /tmp/emu-tcg.log
+        artifact: emu-tcg-log
+        displayName: 'Publish emulator log'
+        condition: failed()
+      - publish: /tmp/welcomespace.png
+        artifact: welcomespace-screenshot
+        displayName: 'Publish screenshot'
+        condition: succeeded()
