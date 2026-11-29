@@ -61,7 +61,7 @@ class TriageStateTest {
         assertEquals(1, state.survivingCauseCount)
         assertEquals("C1", state.ranking[0].causeId)
         assertEquals(100.0, state.ranking[0].sharePercent, 0.001)
-        assertEquals("200 lines -> 1 causes", state.collapseLabel)
+        assertEquals("200 lines -> 1 cause", state.collapseLabel)
     }
 
     @Test

@@ -61,11 +61,19 @@ object Scorer {
      * *live* at a scrub time is the support that has happened by then.
      * The scorer's own support counts come from this same list, so the
      * live counts and the ranking can never disagree about what counts.
+     *
+     * Loop 1 Wave 2b — pull the pin: [excludedLineIds] are lines the
+     * operator pulled; they never count as support.
      */
-    fun supportLines(bundle: IncidentBundle, causeId: String): List<LogLine> {
+    fun supportLines(
+        bundle: IncidentBundle,
+        causeId: String,
+        excludedLineIds: Set<String> = emptySet(),
+    ): List<LogLine> {
         // Unknown cause id: no patterns, no support — never a crash.
         val cause = bundle.causes.firstOrNull { it.id == causeId } ?: return emptyList()
-        return bundle.logLines.filter { matches(it.message, cause.supportPatterns) }
+        return bundle.logLines
+            .filter { it.id !in excludedLineIds && matches(it.message, cause.supportPatterns) }
             .sortedBy { it.timestamp }
     }
 
@@ -73,8 +81,15 @@ object Scorer {
      * Log lines contradicting this cause (the scorer's definition:
      * in-window healthy "ok" lines from the linked service, plus lines
      * matching the cause's contradict patterns), earliest first.
+     *
+     * Loop 1 Wave 2b — pull the pin: [excludedLineIds] are lines the
+     * operator pulled; they never count as contradicting evidence.
      */
-    fun contradictLines(bundle: IncidentBundle, causeId: String): List<LogLine> {
+    fun contradictLines(
+        bundle: IncidentBundle,
+        causeId: String,
+        excludedLineIds: Set<String> = emptySet(),
+    ): List<LogLine> {
         // Unknown cause id: no contradicting lines — never a crash.
         val cause = bundle.causes.firstOrNull { it.id == causeId } ?: return emptyList()
         val contradictPatterns = cause.contradictPatterns
@@ -84,6 +99,7 @@ object Scorer {
         fun inWindow(ln: LogLine) = ln.timestamp >= windowStart && ln.timestamp < windowEnd
         val ids = HashSet<String>()
         for (ln in bundle.logLines) {
+            if (ln.id in excludedLineIds) continue
             if (ln.service == linked && ln.level == "INFO"
                 && "ok" in ln.message.lowercase() && inWindow(ln)
             ) ids.add(ln.id)
@@ -143,9 +159,29 @@ object Scorer {
     /**
      * Rank the bundle's causes. [rejectedIds] are excluded before scoring
      * (the reject path: re-rank the survivors, shares renormalised).
+     *
+     * Loop 1 Wave 2b — pull the pin: [excludedLineIds] is the symmetric
+     * line-level exclusion. A pulled line is gone from the scorer's
+     * view of the incident entirely: it cannot support, contradict,
+     * pin, or drive the error-rate spike — the ranking is computed
+     * over the surviving lines only. That full removal is what the
+     * acceptance numbers require: excluding a line from support /
+     * contradict / pinned alone does NOT reproduce the gateway flip
+     * (C1 keeps its spike and stays #1 at 76.2%); only removing the
+     * lines from the spike's error rate and attribution flips the
+     * ranking to C2 at 91.3% (verified against the real 4815 bundle
+     * in Wave2bTest). The collapse accounting below still uses the
+     * full bundle — the collapse already happened; only the cause
+     * ranking re-runs. Pure and deterministic: same inputs, same
+     * ranking; unknown ids are no-ops.
      */
-    fun scoreBundle(bundle: IncidentBundle, rejectedIds: Set<String> = emptySet()): ScoreResult {
-        val lines = bundle.logLines
+    fun scoreBundle(
+        bundle: IncidentBundle,
+        rejectedIds: Set<String> = emptySet(),
+        excludedLineIds: Set<String> = emptySet(),
+    ): ScoreResult {
+        val lines = if (excludedLineIds.isEmpty()) bundle.logLines
+        else bundle.logLines.filter { it.id !in excludedLineIds }
         val byId = lines.associateBy { it.id }
         val windowStart = bundle.windowStart
         val windowEnd = bundle.windowEnd
@@ -167,11 +203,11 @@ object Scorer {
             val supportPatterns = cause.supportPatterns
             val linked = cause.linkedService
 
-            val supportLines = supportLines(bundle, cause.id)
+            val supportLines = supportLines(bundle, cause.id, excludedLineIds)
             val supportIn = supportLines.filter { inWindow(it) }
             val supportOut = supportLines.filter { !inWindow(it) }
 
-            val contradictLines = contradictLines(bundle, cause.id)
+            val contradictLines = contradictLines(bundle, cause.id, excludedLineIds)
             val contradictIn = contradictLines.filter { inWindow(it) }
             val contradictOut = contradictLines.filter { !inWindow(it) }
 

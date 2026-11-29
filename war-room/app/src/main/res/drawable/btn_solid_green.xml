@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- APPLY FIX: solid fix green, 4dp radius (Loop 1 Rank 4; mirrors btn_solid_red). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/fix_green" />
+    <corners android:radius="4dp" />
+</shape>

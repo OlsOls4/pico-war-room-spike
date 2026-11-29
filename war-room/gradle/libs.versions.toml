@@ -3,6 +3,11 @@ spatialBom = "6.2.8"
 agp = "8.8.0"
 kotlin = "2.0.0"
 coreKtx = "1.13.0"
+junit = "4.13.2"
+androidxLifecycle = "2.10.0"
+activityCompose = "1.7.0"
+annotation = "1.7.0"
+appcompat = "1.6.1"
 
 [libraries]
 spatial-bom = { module = "com.pico.spatial:bom", version.ref = "spatialBom" }
@@ -14,8 +19,17 @@ spatial-ui-foundation = { group = "com.pico.spatial.ui", name = "foundation" }
 spatial-tracking = { group = "com.pico.spatial.tracking", name = "tracking" }
 spatial-sense = { group = "com.pico.spatial.sense", name = "sense" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "androidxLifecycle" }
+lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose-android", version.ref = "androidxLifecycle" }
+lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose-android", version.ref = "androidxLifecycle" }
+activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+androidx-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+androidx-annotation = { group = "androidx.annotation", name = "annotation", version.ref = "annotation" }
+androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 junit = { group = "junit", name = "junit", version = "4.13.2" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

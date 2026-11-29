@@ -47,10 +47,71 @@ class RoomState(val bundle: IncidentBundle) {
     var grabbedCauseId: String? = null
         private set
 
+    /**
+     * Loop 1 Rank 2 — pull the pin: log-line ids the operator pulled.
+     * Per incident (a re-roll builds a fresh RoomState, so a new
+     * incident starts with no pulled lines). The set is the UI-facing
+     * exclusion state; the scorer itself stays pure (it takes the set
+     * as a parameter and never holds it).
+     */
+    private val excludedLines = LinkedHashSet<String>()
+    private val lineIds: Set<String> = bundle.logLines.map { it.id }.toSet()
+
+    /** Pulled line ids, in pull order. */
+    val excludedLineIds: Set<String> get() = excludedLines.toSet()
+
+    /** Pull the pin on a line: exclude it from the ranking. No-op for
+     * unknown ids. Returns false if nothing changed. */
+    fun excludeLine(lineId: String): Boolean {
+        if (lineId !in lineIds) return false
+        return excludedLines.add(lineId)
+    }
+
+    /** Push a pulled pin back in. Returns false if it was not pulled. */
+    fun includeLine(lineId: String): Boolean = excludedLines.remove(lineId)
+
+    /**
+     * Toggle a line's exclusion. Returns true if the line is now
+     * excluded, false if it is now restored (or unknown — unknown ids
+     * never enter the set).
+     */
+    fun toggleExcludedLine(lineId: String): Boolean {
+        if (lineId in excludedLines) {
+            excludedLines.remove(lineId)
+            return false
+        }
+        if (lineId !in lineIds) return false
+        excludedLines.add(lineId)
+        return true
+    }
+
+    /** Ranking with pulled lines excluded (re-ranked live, shares renormalised). */
+    val ranking: List<RankedCause>
+        get() = Scorer.scoreBundle(bundle, triage.rejectedIds, excludedLines).ranking
+
     // Passthroughs so W2 call sites keep working unchanged.
-    val ranking: List<RankedCause> get() = triage.ranking
     val collapse: CollapseAccounting get() = triage.collapse
-    val collapseLabel: String get() = triage.collapseLabel
+
+    /**
+     * Headline label: total lines -> causes that still have at least
+     * one pinned line standing (not rejected, and not all pulled).
+     * Pulling every pinned line of a cause drops it from the count —
+     * the cause is eliminated from the triage, even though the scorer
+     * still ranks it at the floor. With nothing pulled this is exactly
+     * TriageState's label ("200 lines -> 3 causes"); pluralised
+     * correctly ("1 cause"). Every cause in the shipped bundles
+     * carries pinned evidence, so the count only drops on a pull or
+     * a reject — never on load.
+     */
+    val collapseLabel: String
+        get() {
+            val count = bundle.causes.count { cause ->
+                !triage.isRejected(cause.id) &&
+                    cause.pinnedEvidence.any { it !in excludedLines }
+            }
+            val noun = if (count == 1) "cause" else "causes"
+            return "${bundle.logLines.size} lines -> $count $noun"
+        }
     val survivingCauseCount: Int get() = triage.survivingCauseCount
     val rejectedIds: Set<String> get() = triage.rejectedIds
 
@@ -172,10 +233,51 @@ class RoomState(val bundle: IncidentBundle) {
     /** Restore all causes, release any grab, and return the cursor to the full incident. */
     fun reset() {
         triage.reset()
+        excludedLines.clear()
         grabbedCauseId = null
         scrubTime = timeAxis.axisEnd
     }
+
+    /**
+     * Loop 1 Rank 6 — a serialisable snapshot of the demo state, so a
+     * config change can restore the room exactly instead of replaying
+     * the collapse staging. Pure data capture / re-application: the
+     * state-machine logic above is untouched. [restore] re-applies
+     * rejects (never rejecting the last survivor), re-grabs (a no-op
+     * if the cause was rejected or unknown) and re-seeks (clamped to
+     * the axis by [scrubTo]).
+     */
+    fun snapshot(): RoomSnapshot = RoomSnapshot(
+        rejectedIds = rejectedIds.toList(),
+        grabbedCauseId = grabbedCauseId,
+        scrubTimeMillis = scrubTime.toEpochMilli(),
+        excludedLineIds = excludedLineIds.toList(),
+    )
+
+    fun restore(snapshot: RoomSnapshot) {
+        // Pulled lines first (they never affect reject/grab eligibility).
+        excludedLines.clear()
+        for (id in snapshot.excludedLineIds) {
+            if (id in lineIds) excludedLines.add(id)
+        }
+        for (id in snapshot.rejectedIds) {
+            if (survivingCauseCount <= 1) break
+            triage.reject(id)
+        }
+        snapshot.grabbedCauseId?.let { grab(it) }
+        scrubTo(java.time.Instant.ofEpochMilli(snapshot.scrubTimeMillis))
+    }
 }
+
+/** Serializable demo state for config-change survival (Loop 1 Rank 6). */
+data class RoomSnapshot(
+    val rejectedIds: List<String>,
+    val grabbedCauseId: String?,
+    /** [RoomState.scrubTime] as epoch millis. */
+    val scrubTimeMillis: Long,
+    /** Pulled line ids, in pull order (Loop 1 Rank 2). */
+    val excludedLineIds: List<String> = emptyList(),
+)
 
 /** Where a cause sits in the room. */
 enum class RoomPosition {

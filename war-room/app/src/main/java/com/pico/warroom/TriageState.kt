@@ -26,9 +26,18 @@ class TriageState(val bundle: IncidentBundle) {
     val collapse: CollapseAccounting
         get() = Scorer.collapseAccounting(bundle)
 
-    /** Header label: total lines -> surviving causes. */
+    /**
+     * Header label: total lines -> surviving causes, pluralised
+     * correctly ("1 cause", never "1 causes"). Loop 1 Wave 2b fixes
+     * the source string itself (the display layer in MainActivity
+     * used to paper over it because the test below pinned the bug).
+     */
     val collapseLabel: String
-        get() = "${bundle.logLines.size} lines -> ${bundle.causes.size - rejected.size} causes"
+        get() {
+            val count = bundle.causes.size - rejected.size
+            val noun = if (count == 1) "cause" else "causes"
+            return "${bundle.logLines.size} lines -> $count $noun"
+        }
 
     val survivingCauseCount: Int
         get() = bundle.causes.size - rejected.size
