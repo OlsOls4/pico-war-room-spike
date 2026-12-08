@@ -27,9 +27,12 @@ fun warRoomApp(scope: SpatialAppScope) =
             PicoTheme {
                 // rememberWarRoomUi() is @Composable, so it is called
                 // inside the container lambdas (same instance either way).
+                // Loop 16 — TRY 800dp (the spec's ~16:10 aspect, up
+                // from 720dp). Verify live: revert to 720dp if the
+                // window is clamped or overlaps the room's timeline bar.
                 WarRoomPanel(
                     rememberWarRoomUi(),
-                    Modifier.windowConstraints(width = 1280.dp, height = 720.dp),
+                    Modifier.windowConstraints(width = 1280.dp, height = 800.dp),
                 )
             }
         }

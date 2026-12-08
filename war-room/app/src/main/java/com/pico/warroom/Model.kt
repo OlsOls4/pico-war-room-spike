@@ -3,7 +3,7 @@ package com.pico.warroom
 import java.time.Instant
 
 /**
- * Data model for a frozen incident bundle (format 1.0.0 / 1.1.0) and the
+ * Data model for a frozen incident bundle (format 1.1.0) and the
  * deterministic scoring output. Mirrors w1/scorer.py's structures; the
  * Kotlin scorer must reproduce the Python scorer's numbers exactly —
  * ScorerTest asserts that against the real bundle.
@@ -13,13 +13,13 @@ import java.time.Instant
  * The scorer derives the ranking from those patterns only — it holds
  * no per-cause-id rule table and never reads ground truth.
  *
- * Format 1.0.0 bundles (the frozen incident-4815.json) carry no
- * patterns. For those, and only those, [fromJson] applies the
- * [LEGACY_V1_PATTERNS] migration shim below so the frozen bundle keeps
- * scoring exactly as before. A v1.0 cause with an id the shim does not
- * know gets empty patterns (scores at the floor, never a crash).
- * New bundles must carry their own patterns; the shim is not a
- * fallback for them.
+ * Format 1.1.0 (Loop 9): every cause carries its own scoring
+ * patterns in the bundle itself. The frozen incident-4815.json was
+ * migrated to 1.1.0 with the patterns embedded (identical values to
+ * the deleted LEGACY_V1_PATTERNS shim), so it scores exactly as
+ * before. A cause with an id the scorer has never seen, or with no
+ * patterns, gets empty patterns (scores at the floor, never a crash).
+ * There is no cause-id-keyed table anywhere in the app.
  *
  * The bundle's `ground_truth_cause_id` IS modelled
  * ([IncidentBundle.groundTruthCauseId]) so the generator can store it
@@ -101,30 +101,6 @@ data class IncidentBundle(
     val groundTruthCauseId: String? = null,
 ) {
     companion object {
-        /**
-         * Scoring patterns for the frozen v1.0 bundle only. These are
-         * the values that used to live in Scorer.RULES (identical to
-         * w1/scorer.py) — moved here so the scorer itself holds no
-         * cause-id-keyed table. Applied only when a v1.0 cause carries
-         * no patterns of its own; unknown ids get empty patterns.
-         */
-        private val LEGACY_V1_PATTERNS: Map<String, Pair<List<String>, List<String>>> = mapOf(
-            "C1" to (
-                listOf("connect timeout", "upstream 504") to
-                    listOf("(intermittent success)")
-                ),
-            "C2" to (
-                listOf("pool", "connection wait") to
-                    listOf("within SLO")
-                ),
-            "C3" to (
-                listOf("config drift", "first ERROR after deploy", "finished;") to
-                    listOf(
-                        "finished clean", "no errors from new code paths",
-                        "health checks passing", "pre-dates deploy",
-                    )
-                ),
-        )
 
         fun fromJson(root: Json.Obj): IncidentBundle {
             val formatVersion = root.str("format_version")
@@ -142,20 +118,16 @@ data class IncidentBundle(
             val causes = root.arr("causes").items.map { item ->
                 val o = item as Json.Obj
                 val id = o.str("id")
-                // v1.1: patterns live in the bundle. v1.0: migration
-                // shim above (frozen bundle only); unknown ids: empty.
-                val support = o.strListOrNull("support_patterns")
-                    ?: if (formatVersion == "1.0.0") {
-                        LEGACY_V1_PATTERNS[id]?.first ?: emptyList()
-                    } else {
-                        emptyList()
-                    }
-                val contradict = o.strListOrNull("contradict_patterns")
-                    ?: if (formatVersion == "1.0.0") {
-                        LEGACY_V1_PATTERNS[id]?.second ?: emptyList()
-                    } else {
-                        emptyList()
-                    }
+                // v1.1: patterns live in the bundle; unknown
+                // ids and pattern-less causes: empty.
+                // Patterns live in the bundle (format 1.1). A
+                // cause without patterns scores at the floor, never
+                // a crash. Loop 9: the LEGACY_V1_PATTERNS shim is
+                // deleted — the frozen bundle now carries the
+                // patterns itself (identical values), so scores are
+                // byte-identical without a cause-id-keyed table.
+                val support = o.strListOrNull("support_patterns") ?: emptyList()
+                val contradict = o.strListOrNull("contradict_patterns") ?: emptyList()
                 Cause(
                     id = id,
                     title = o.str("title"),

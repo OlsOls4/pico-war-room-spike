@@ -1,12 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Not-yet-crossed chain node (DESIGN-SPEC v2.0 §6). Oval, fill #E3DCCB, 1dp #5C6470 stroke. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="oval">
-    <solid android:color="@color/track_bg" />
-    <stroke
-        android:width="1dp"
-        android:color="@color/muted_ink" />
-    <size
-        android:width="20dp"
-        android:height="20dp" />
-</shape>
+<!-- Not-yet-crossed chain node (DESIGN-SPEC v2.0 §6). Circle, fill #E3DCCB, 1dp #5C6470 stroke.
+     VECTOR, not <shape>: Compose painterResource only supports VectorDrawables and rasterized
+     assets (PNG/JPG/WEBP). As a <shape> this crashed the app (Build 10, FATAL
+     IllegalArgumentException at WarRoomPanel.kt:646) the first time the agent scrubbed back to
+     a moment when a causal service had not yet crossed — the pending-dot branch. At rest
+     (03:21:30) every causal service has crossed, so the branch never ran and the crash hid
+     until the agent's first scrub (step 3, TestRival). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+    <path
+        android:fillColor="@color/track_bg"
+        android:strokeColor="@color/muted_ink"
+        android:strokeWidth="1"
+        android:pathData="M10,10m-9,0a9,9 0 1,0 18,0a9,9 0 1,0 -18,0" />
+</vector>

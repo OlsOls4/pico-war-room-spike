@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:2160px; height:2158px; overflow:hidden; }
+  body {
+    font-family:-apple-system,"SF Pro","Noto Sans",sans-serif;
+    background:url("plate-mid.png") 0 0 / 2160px 2158px no-repeat;
+    position:relative; color:#1A1D21;
+  }
+  .glass {
+    background:linear-gradient(180deg, rgba(255,255,255,.78), rgba(244,239,230,.6));
+    -webkit-backdrop-filter:blur(16px) saturate(1.4); backdrop-filter:blur(16px) saturate(1.4);
+    border:1px solid rgba(255,255,255,.7);
+    box-shadow:0 8px 24px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.85);
+  }
+  /* the hairline itself */
+  .line { position:absolute; left:90px; top:1694px; width:2000px; height:2px; background:rgba(26,29,33,.45); }
+  .min { position:absolute; top:1689px; width:1px; height:12px; background:rgba(26,29,33,.3); }
+  /* the fault as a soft wash — no hard edges anywhere */
+  .wash {
+    position:absolute; left:511px; top:1645px; width:1263px; height:130px;
+    background:radial-gradient(ellipse at center, rgba(217,58,30,.42) 0%, rgba(217,58,30,.22) 45%, rgba(217,58,30,0) 75%);
+    filter:blur(18px);
+  }
+  /* FAULT as a label below the line, clear of the sofa button */
+  .fault-label {
+    position:absolute; left:1142px; top:1712px; transform:translateX(-50%);
+    color:#D93A1E; font-size:22px; font-weight:700; letter-spacing:6px;
+  }
+  .tick {
+    position:absolute; top:1662px; font-size:18px; font-weight:600; color:rgba(26,29,33,.6);
+  }
+  .tick.start { left:200px; transform:translateX(-50%); }
+  .tick.end { left:2000px; transform:translateX(-50%); }
+  /* playhead: the clock pill IS the playhead; a red dot marks "now" on the line */
+  .clock {
+    position:absolute; left:560px; top:1672px; transform:translateX(-50%);
+    height:46px; padding:0 18px; border-radius:23px;
+    display:flex; align-items:center;
+    font-size:22px; font-weight:700; color:#1A1D21; white-space:nowrap;
+  }
+  .clock .dot {
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:10px; height:10px; border-radius:50%; background:#D93A1E;
+    box-shadow:0 0 0 3px rgba(217,58,30,.25);
+  }
+  .cursor {
+    position:absolute; left:626px; top:1672px; height:46px; padding:0 16px;
+    border-radius:23px; display:flex; align-items:center;
+    background:rgba(217,58,30,.88);
+    -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+    border:1px solid rgba(255,255,255,.4);
+    box-shadow:0 6px 18px rgba(0,0,0,.26);
+    color:#fff; font-size:17px; font-weight:700; letter-spacing:2px; white-space:nowrap;
+  }
+  /* nodes: tiny glass dots on the line, name + state below on a hairline */
+  .stem { position:absolute; width:1px; background:rgba(26,29,33,.3); }
+  .ndot {
+    position:absolute; transform:translate(-50%,-50%);
+    width:16px; height:16px; border-radius:50%;
+    border:1px solid rgba(255,255,255,.8);
+    box-shadow:0 4px 12px rgba(0,0,0,.25);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .ndot .c { width:8px; height:8px; border-radius:50%; }
+  .ndot.hollow { background:rgba(255,255,255,.3); border:2px solid; }
+  .ndot.hollow .c { width:6px; height:6px; }
+  .nlabel { position:absolute; transform:translateX(-50%); text-align:center; }
+  .nlabel .name { font-size:18px; font-weight:700; color:#1A1D21; white-space:nowrap; }
+  .nlabel .state { font-size:13px; color:rgba(26,29,33,.6); }
+  .collapse {
+    position:absolute; left:1075px; top:1908px; transform:translateX(-50%);
+    height:44px; padding:0 18px; border-radius:22px;
+    display:flex; align-items:center; gap:10px;
+    font-size:20px; font-weight:700; color:#1A1D21; white-space:nowrap;
+  }
+  .collapse .amb { color:#D98E04; }
+</style></head><body>
+  <div class="wash"></div>
+  <div class="line"></div>
+  <div class="min" style="left:300px;"></div><div class="min" style="left:511px;"></div>
+  <div class="min" style="left:721px;"></div><div class="min" style="left:932px;"></div>
+  <div class="min" style="left:1142px;"></div><div class="min" style="left:1353px;"></div>
+  <div class="min" style="left:1563px;"></div><div class="min" style="left:1774px;"></div>
+  <div class="min" style="left:1984px;"></div>
+  <div class="fault-label">FAULT</div>
+  <div class="tick start">03:12</div>
+  <div class="tick end">03:21:30</div>
+  <div class="clock glass">03:14:14</div>
+  <div class="cursor">CONFIRMING</div>
+
+  <div class="stem" style="left:519px; top:1703px; height:34px;"></div>
+  <div class="ndot glass" style="left:520px; top:1745px;"><div class="c" style="background:#E5484D;"></div></div>
+  <div class="nlabel" style="left:520px; top:1770px;"><div class="name">pay-gw</div><div class="state">down</div></div>
+  <div class="nlabel" style="left:520px; top:1822px;"><div class="name">checkout</div><div class="state">degraded</div></div>
+  <div class="stem" style="left:949px; top:1703px; height:34px;"></div>
+  <div class="ndot glass" style="left:950px; top:1745px;"><div class="c" style="background:#4CC38A;"></div></div>
+  <div class="nlabel" style="left:950px; top:1770px;"><div class="name">inventory</div><div class="state">ok</div></div>
+  <div class="stem" style="left:1749px; top:1703px; height:34px;"></div>
+  <div class="ndot hollow" style="left:1750px; top:1745px; border-color:#4CC38A;"><div class="c" style="background:#4CC38A;"></div></div>
+  <div class="nlabel" style="left:1750px; top:1770px;"><div class="name">auth</div><div class="state">ok</div></div>
+  <div class="stem" style="left:1869px; top:1703px; height:34px;"></div>
+  <div class="ndot hollow" style="left:1870px; top:1745px; border-color:#4CC38A;"><div class="c" style="background:#4CC38A;"></div></div>
+  <div class="nlabel" style="left:1870px; top:1770px;"><div class="name">db</div><div class="state">ok</div></div>
+  <div class="stem" style="left:1979px; top:1703px; height:34px;"></div>
+  <div class="ndot hollow" style="left:1980px; top:1745px; border-color:#4CC38A;"><div class="c" style="background:#4CC38A;"></div></div>
+  <div class="nlabel" style="left:1980px; top:1770px;"><div class="name">shipping</div><div class="state">ok</div></div>
+
+  <div class="collapse glass">✓ 64 &nbsp;▣ 119 &nbsp;<span class="amb">◷ 9</span> &nbsp;⊘ 8</div>
+</body></html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:2160px; height:2158px; overflow:hidden; }
+  body {
+    font-family:-apple-system,"SF Pro","Segoe UI",sans-serif;
+    background:url("plate-done.png") 0 0 / 2160px 2158px no-repeat;
+    position:relative; color:#1A1D21;
+  }
+  /* Apple glass: translucent paper tint + real CSS backdrop blur.
+     NOTE: the BUILT glass cannot blur (PICO SDK 6.2.8 has no backdrop blur)
+     — it is tint + opacity, a half-step less frosted than this render. */
+  .glass {
+    background:linear-gradient(180deg, rgba(255,255,255,.72), rgba(244,239,230,.55));
+    -webkit-backdrop-filter:blur(16px) saturate(1.4); backdrop-filter:blur(16px) saturate(1.4);
+    border:1px solid rgba(255,255,255,.7);
+    border-radius:12px;
+    box-shadow:0 8px 24px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.85);
+    position:absolute; padding:7px 9px;
+  }
+  .glass .t { font-size:15px; font-weight:700; white-space:nowrap; }
+  .glass .s { font-size:15px; font-weight:700; margin-top:4px; }
+  .red { color:#D93A1E; } .amber { color:#D98E04; } .green { color:#2E7D32; }
+  .muted { color:#5A5852; font-size:13px; font-weight:400; }
+  /* hairline connector: 2px ink at 35% + anchor dot on the line */
+  .stem { position:absolute; width:2px; background:rgba(26,29,33,.37); }
+  .stem::before { content:""; position:absolute; left:-3px; top:-4px; width:8px; height:8px;
+    border-radius:50%; background:rgba(26,29,33,.6); }
+  .chip { position:absolute; border-radius:10px; padding:3px 6px; font-size:12px;
+    font-weight:600; white-space:nowrap; }
+  .panel-edge { position:absolute; left:245px; top:645px; width:1650px; height:920px;
+    border-radius:40px; border:2px solid rgba(255,255,255,.55);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.8); }
+  .mini { position:absolute; left:300px; top:1140px; width:1500px; height:2px; background:rgba(26,29,33,.8); }
+  .mini-wash { position:absolute; left:615px; top:1134px; width:945px; height:14px; border-radius:7px;
+    background:rgba(217,58,30,.28); filter:blur(5px); }
+  .mini-handle { position:absolute; left:1772px; top:1130px; width:36px; height:20px; border-radius:10px;
+    background:#fff; border:1px solid rgba(26,29,33,.7); }
+  .mini-handle::after { content:""; position:absolute; left:14px; top:6px; width:8px; height:8px;
+    border-radius:50%; background:#D93A1E; }
+</style></head><body>
+  <!-- Concept 2 — The Threads. Nothing moves; every box gets its own stem
+       up to the line above it (the node chips' own language, extended). -->
+  <div class="stem" style="left:378px; top:1690px; height:124px;"></div>
+  <div class="stem" style="left:1729px; top:1690px; height:160px;"></div>
+  <div class="stem" style="left:1729px; top:1898px; height:51px;"></div>
+  <div class="stem" style="left:1103px; top:1690px; height:175px;"></div>
+  <div class="glass" style="left:273px; top:1814px; width:210px; height:52px;">
+    <div class="t">#1&nbsp; Payment gateway timeout</div><div class="s red">87.5%</div></div>
+  <div class="glass" style="left:1602px; top:1850px; width:254px; height:48px;">
+    <div class="t">#2&nbsp; Database connection pool exhausted</div><div class="s amber">11.5%</div></div>
+  <div class="glass" style="left:1655px; top:1949px; width:147px; height:48px;">
+    <div class="t">#3&nbsp; Bad deploy v2.14.3</div><div class="s amber">1.0%</div></div>
+  <div class="glass" style="left:915px; top:1865px; width:376px; height:49px;">
+    <div class="t green">FIX VERIFIED — CHECKOUT RECOVERING 03:21</div><div class="muted">200 lines → 1 decision</div></div>
+  <div class="glass chip" style="left:513px; top:1753px;">✓ pay-gw</div>
+  <div class="glass chip" style="left:507px; top:1820px;">✓ checkout</div>
+  <div class="glass chip" style="left:910px; top:1753px;">✓ inventory</div>
+  <div class="glass chip" style="left:1755px; top:1747px;">✓ auth</div>
+  <div class="glass chip" style="left:1872px; top:1747px;">✓ db</div>
+  <div class="glass chip" style="left:1967px; top:1747px;">✓ shipping</div>
+  <div class="panel-edge"></div>
+  <div class="mini-wash"></div><div class="mini"></div><div class="mini-handle"></div>
+</body></html>

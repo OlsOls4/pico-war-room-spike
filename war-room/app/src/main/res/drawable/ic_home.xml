@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Loop 14 — rail home icon (filled house; tinted white, or ink on the highlighted white disc). -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12,2 L2,11 h3 v9 h6 v-6 h2 v6 h6 v-9 h3 z" />
+</vector>

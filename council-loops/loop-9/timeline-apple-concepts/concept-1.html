@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:2160px; height:2158px; overflow:hidden; }
+  body {
+    font-family:-apple-system,"SF Pro","Noto Sans",sans-serif;
+    background:url("plate-mid.png") 0 0 / 2160px 2158px no-repeat;
+    position:relative; color:#1A1D21;
+  }
+  .glass {
+    background:linear-gradient(180deg, rgba(255,255,255,.72), rgba(244,239,230,.55));
+    -webkit-backdrop-filter:blur(20px) saturate(1.5); backdrop-filter:blur(20px) saturate(1.5);
+    border:1px solid rgba(255,255,255,.65);
+    box-shadow:0 14px 44px rgba(20,20,20,.28), inset 0 1px 0 rgba(255,255,255,.8);
+  }
+  /* red glow behind the fault span */
+  .glow {
+    position:absolute; left:471px; top:1639px; width:1343px; height:120px;
+    background:radial-gradient(ellipse at center, rgba(217,58,30,.45), rgba(217,58,30,0) 70%);
+    filter:blur(24px);
+  }
+  /* the one continuous frosted pill */
+  .pill {
+    position:absolute; left:90px; top:1659px; width:2000px; height:71px;
+    border-radius:36px;
+  }
+  /* fault wash inside the pill, feathered at both ends */
+  .fault {
+    position:absolute; left:511px; top:1659px; width:1263px; height:71px;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 45%),
+      linear-gradient(90deg, rgba(217,58,30,0) 0%, rgba(217,58,30,.5) 10%, rgba(217,58,30,.72) 50%, rgba(217,58,30,.5) 90%, rgba(217,58,30,0) 100%);
+  }
+  .fault-label {
+    position:absolute; left:1142px; top:1659px; width:400px; height:71px;
+    margin-left:-200px; display:flex; align-items:center; justify-content:center;
+    color:#fff; font-size:24px; font-weight:700; letter-spacing:6px;
+    text-shadow:0 1px 8px rgba(0,0,0,.28);
+  }
+  .tick {
+    position:absolute; top:1659px; height:71px; display:flex; align-items:center;
+    font-size:20px; font-weight:700; color:#1A1D21;
+  }
+  .tick.start { left:200px; transform:translateX(-50%); }
+  .tick.end { left:2000px; transform:translateX(-50%); }
+  /* playhead: glass capsule straddling the pill, red core */
+  .handle {
+    position:absolute; left:547px; top:1648px; width:26px; height:94px;
+    border-radius:13px;
+    background:linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.65));
+    -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+    border:1px solid rgba(255,255,255,.85);
+    box-shadow:0 6px 20px rgba(0,0,0,.3);
+  }
+  .handle .core {
+    position:absolute; left:10px; top:8px; width:6px; height:78px;
+    border-radius:3px; background:#D93A1E;
+  }
+  .rule {
+    position:absolute; left:559px; top:1742px; width:2px; height:68px;
+    background:rgba(26,29,33,.45);
+  }
+  .connector {
+    position:absolute; left:560px; top:1831px; width:24px; height:2px;
+    background:rgba(26,29,33,.45);
+  }
+  .clock {
+    position:absolute; left:645px; top:1810px; transform:translateX(-50%);
+    height:44px; padding:0 18px; border-radius:22px;
+    display:flex; align-items:center;
+    font-size:22px; font-weight:700; color:#1A1D21; white-space:nowrap;
+  }
+  .cursor {
+    position:absolute; left:720px; top:1810px; height:44px;
+    padding:0 16px; border-radius:22px;
+    display:flex; align-items:center;
+    background:rgba(217,58,30,.88);
+    -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+    border:1px solid rgba(255,255,255,.4);
+    box-shadow:0 6px 18px rgba(0,0,0,.28);
+    color:#fff; font-size:18px; font-weight:700; letter-spacing:2px; white-space:nowrap;
+  }
+  /* node chips hanging below the pill on hairline stems */
+  .stem { position:absolute; width:2px; background:rgba(26,29,33,.3); }
+  .node {
+    position:absolute; transform:translateX(-50%);
+    border-radius:18px; padding:8px 14px; text-align:center;
+    box-shadow:0 8px 24px rgba(0,0,0,.22);
+  }
+  .node .name { font-size:20px; font-weight:700; white-space:nowrap; }
+  .node .state { font-size:14px; color:#5C6470; }
+  .node .dot { display:inline-block; width:10px; height:10px; border-radius:5px; margin-right:6px; }
+  .node.hollow { background:rgba(255,255,255,.28); border:2px solid; }
+  .node.hollow .state { color:rgba(26,29,33,.85); font-size:15px; }
+  .collapse {
+    position:absolute; left:1075px; top:1908px; transform:translateX(-50%);
+    height:44px; padding:0 18px; border-radius:22px;
+    display:flex; align-items:center; gap:10px;
+    font-size:20px; font-weight:700; color:#1A1D21; white-space:nowrap;
+  }
+  .collapse .amb { color:#D98E04; }
+</style></head><body>
+  <div class="glow"></div>
+  <div class="pill glass"></div>
+  <div class="fault"></div>
+  <div class="fault-label">FAULT</div>
+  <div class="tick start">03:12</div>
+  <div class="tick end">03:21:30</div>
+  <div class="handle"><div class="core"></div></div>
+  <div class="rule"></div>
+  <div class="connector"></div>
+  <div class="clock glass">03:14:14</div>
+  <div class="cursor">CONFIRMING</div>
+
+  <div class="stem" style="left:519px; top:1730px; height:24px;"></div>
+  <div class="node glass" style="left:520px; top:1754px;"><div class="name"><span class="dot" style="background:#E5484D;"></span>pay-gw</div><div class="state">down</div></div>
+  <div class="stem" style="left:519px; top:1730px; height:89px;"></div>
+  <div class="node glass" style="left:520px; top:1819px;"><div class="name"><span class="dot" style="background:#D98E04;"></span>checkout</div><div class="state">degraded</div></div>
+  <div class="stem" style="left:949px; top:1730px; height:24px;"></div>
+  <div class="node glass" style="left:950px; top:1754px;"><div class="name"><span class="dot" style="background:#4CC38A;"></span>inventory</div><div class="state">ok</div></div>
+  <div class="stem" style="left:1749px; top:1730px; height:10px;"></div>
+  <div class="node hollow" style="left:1750px; top:1740px; border-color:#4CC38A;"><div class="name"><span class="dot" style="background:#4CC38A;"></span>auth</div><div class="state">ok</div></div>
+  <div class="stem" style="left:1869px; top:1730px; height:10px;"></div>
+  <div class="node hollow" style="left:1870px; top:1740px; border-color:#4CC38A;"><div class="name"><span class="dot" style="background:#4CC38A;"></span>db</div><div class="state">ok</div></div>
+  <div class="stem" style="left:1979px; top:1730px; height:10px;"></div>
+  <div class="node hollow" style="left:1980px; top:1740px; border-color:#4CC38A;"><div class="name"><span class="dot" style="background:#4CC38A;"></span>shipping</div><div class="state">ok</div></div>
+
+  <div class="collapse glass">✓ 64 &nbsp;▣ 119 &nbsp;<span class="amb">◷ 9</span> &nbsp;⊘ 8</div>
+</body></html>

@@ -18,9 +18,11 @@ import kotlin.math.sqrt
  * patterns, never from cause ids and never from ground truth. A cause
  * whose id this code has never seen scores by its bundle patterns
  * (or at the floor if it carries none) — it never crashes.
- * Format 1.0 bundles (incident-4815) get their patterns from the
- * parse-time migration shim in Model.kt, so the frozen bundle still
- * scores exactly as before.
+ * Format 1.1 bundles carry their patterns in the bundle
+ * itself (Loop 9: the frozen incident-4815.json was migrated from
+ * 1.0.0 to 1.1.0 with the patterns embedded, identical values, and
+ * the Model.kt migration shim deleted), so it scores exactly as
+ * before with no cause-id-keyed table anywhere.
  *
  * Rules per cause:
  *  1. Support lines: in-window 5.0 x sqrt(n), out-of-window 3.0 x sqrt(n).

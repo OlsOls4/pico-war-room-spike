@@ -121,7 +121,7 @@ class RoomUiStateTest {
         assertEquals(-1.2f, ui.wavefrontZ(), 0.001f)
         // Green before the fault.
         assertEquals("#4CC38A", ui.wavefrontColorHex())
-        assertEquals("before the fault", ui.frontierLabelText())
+        assertEquals("fault ahead", ui.frontierLabelText())
         // Scrub to the first flip: pay-gw AND checkout flip together
         // at 03:14:00 (minute-granular snapshots — the tie is real,
         // TimeAxis breaks it by first ERROR line, pay-gw first).
@@ -242,12 +242,13 @@ class RoomUiStateTest {
         val c2 = placements.first { it.key == "C2" }
         val c3 = placements.first { it.key == "C3" }
         // Build 7 lower fan: below the window, fully in frame.
-        assertEquals(-0.85f, c2.x, 0.001f)
-        assertEquals(0.62f, c2.y, 0.001f)
+        // Loop 4: ±0.85 put C3's card off the right frame edge.
+        assertEquals(-0.75f, c2.x, 0.001f)
+        assertEquals(0.49f, c2.y, 0.001f) // Loop 9: mirrors down with the ribbon (round 2)
         assertEquals(-1.9f, c2.z, 0.001f)
         assertEquals(0.85f, c2.scale, 0.001f)
-        assertEquals(0.85f, c3.x, 0.001f)
-        assertEquals(0.62f, c3.y, 0.001f)
+        assertEquals(0.75f, c3.x, 0.001f)
+        assertEquals(0.49f, c3.y, 0.001f) // Loop 9: mirrors down with the ribbon (round 2)
         assertEquals(-1.9f, c3.z, 0.001f)
         assertEquals(0.7f, c3.scale, 0.001f)
         // A rejected cause leaves the room entirely.
@@ -267,24 +268,40 @@ class RoomUiStateTest {
         assertEquals(RoomUiState.VERIFY_PANEL_ID, verify.key)
         assertEquals(0f, verify.x, 0.001f)
         // Build 7: centre-LOW below the window (was 1.05, occluded).
-        assertEquals(0.55f, verify.y, 0.001f)
+        // Loop 16: 0.55 → 0.47 — the service filter row sits at
+        // 0.60 (spans 0.5775–0.6225); 0.47 spans 0.43–0.51, clearing
+        // it by ~39 px.
+        assertEquals(0.47f, verify.y, 0.001f)
         assertEquals(-2.0f, verify.z, 0.001f)
         val top = ui.topCausePlacement()!!
         assertEquals("top_C1", top.key)
-        assertEquals(-1.15f, top.x, 0.001f)
-        assertEquals(0.50f, top.y, 0.001f)
+        // Loop 6: moved from (−1.15, 0.50) — the hanging tied node
+        // disc kissed the mirror's top edge; 0.05m left + 0.08m down
+        // clears it by ~50 px (see topCausePlacement). Loop 9 round 2:
+        // the ribbon moved down, the tied disc hangs lower, and the
+        // disc's bottom edge kissed the mirror's top again (4 px
+        // overlap, harness caught it) — 0.42 → 0.38 restores ~26 px.
+        assertEquals(-1.20f, top.x, 0.001f)
+        assertEquals(0.38f, top.y, 0.001f)
         assertEquals(-2.4f, top.z, 0.001f)
-        // The other mirrors sit dimmed side by side lower-right.
+        // Loop 10 — the other mirrors STACK vertically lower-right
+        // at scale 0.80 (was dimmed side by side at 0.55, rendering
+        // 655×37 px with ~5 px glyphs and #3 markedly fainter).
         val others = ui.causePlacements()
         assertEquals(listOf("C2", "C3"), others.map { it.key })
-        assertEquals(1.05f, others[0].x, 0.001f)
-        assertEquals(1.45f, others[1].x, 0.001f)
-        assertTrue(others.all { it.z == -2.6f && it.scale == 0.55f })
+        assertEquals(1.15f, others[0].x, 0.001f)
+        assertEquals(0.20f, others[0].y, 0.001f)
+        assertEquals(1.15f, others[1].x, 0.001f)
+        assertEquals(0.02f, others[1].y, 0.001f)
+        assertTrue(others.all { it.z == -2.6f && it.scale == 0.80f })
         // The collapse panel drops so it never collides with the
-        // centre-low verify panel.
+        // centre-low verify panel. Loop 14 V-depth: verified z is
+        // -2.2, not -3.0 — the done-frame mirror at -2.2 renders
+        // clean and single; -3.0 minified its 1-2 px strokes into
+        // the garbled strip.
         val collapse = ui.collapsePanelPlacement()
         assertEquals(0.30f, collapse.y, 0.001f)
-        assertEquals(-3.0f, collapse.z, 0.001f)
+        assertEquals(-2.2f, collapse.z, 0.001f)
     }
 
     @Test
@@ -294,38 +311,52 @@ class RoomUiStateTest {
         assertEquals(1.45f, ui.railMarkerX(), 0.001f)
         ui.scrubTo(ui.room.timeAxis.axisStart)
         assertEquals(-1.45f, ui.railMarkerX(), 0.001f)
-        val labels = ui.railLabelPlacements()
-        assertEquals(listOf(RoomUiState.RAIL_START_ID, RoomUiState.RAIL_END_ID), labels.map { it.key })
-        assertEquals(-1.45f, labels[0].x, 0.001f)
-        assertEquals(1.45f, labels[1].x, 0.001f)
-        assertTrue(labels.all { it.y == 0.85f && it.z == -2.2f })
+        val labels = ui.tickLabels()
+        assertEquals(listOf(0f, 1f), labels.map { it.fraction })
+        assertEquals(listOf("03:12", "03:21:30"), labels.map { it.text })
         val collapse = ui.collapsePanelPlacement()
         assertEquals(RoomUiState.COLLAPSE_PANEL_ID, collapse.key)
         assertEquals(0f, collapse.x, 0.001f)
         // Build 7: below the window (was 0.75 at z −3.2, occluded).
-        assertEquals(0.38f, collapse.y, 0.001f)
-        assertEquals(-2.6f, collapse.z, 0.001f)
+        // Loop 4: at z −2.6 it rendered as a 74×16 px speck.
+        assertEquals(0.40f, collapse.y, 0.001f)
+        assertEquals(-2.2f, collapse.z, 0.001f)
         assertEquals("64 kept · 119 duplicate · 9 stale · 8 unrelated", ui.collapseCountsText())
     }
 
     @Test
     fun roomWordCountStaysAtOrBelowFiftyOne() {
-        // Build 7 (v2): summaries (+7 per readable cause mirror) and
-        // state words for all six services (+3). Initial frame:
-        // C2 15 + C3 14 + services 12 + rail 2 + collapse 4 + frontier 2.
-        assertEquals(49, ui.roomWordCount())
+        // Loop 5 (Fault Ribbon): the ticks replace the old rail
+        // labels word-for-word; the FAULT label (+1) and the playhead
+        // clock (+1) are the only additions. Initial frame (Loop 9:
+        // the mid mirrors dropped their summaries, −14; Loop 10 fix
+        // round: the node state words dropped, −6; Build 20: the
+        // mid mirrors dropped their tallies too, −4):
+        // C2 6 + C3 5 + filter row 6 + ticks 2
+        // + collapse 4 + frontier 2 = 25. (Loop 16: the node names
+        // (−6), FAULT label (−1) and clock (−1) are out; the filter
+        // row (+6) is in — net −2 from Build 20's 27.)
+        assertEquals(25, ui.roomWordCount())
         assertTrue(ui.roomWordCount() <= 51)
-        // Before the fault: "before the fault" (3) replaces "all recovered" (2).
+        // Scrub start: "fault ahead" (2) keeps the count at 25.
         ui.scrubTo(ui.room.timeAxis.axisStart)
-        assertEquals(50, ui.roomWordCount())
-        // Verified frame: verify 9 + dimmed C1 5 + C2 8 + C3 7
-        // (summaries dropped at scale 0.55, v2 06 style) + services 12
-        // + rail 2 + collapse 4 + frontier 2.
+        assertEquals(25, ui.roomWordCount())
+        // Verified frame: verify 9 + dimmed C1 5 + C2 6 + C3 5
+        // (the closing #2/#3 are 2-line dimmed cards, so their
+        // tallies are not displayed) + services 6
+        // + ticks 2 + FAULT 1 + clock 1 + collapse 0 + frontier 0
+        // (Loop 6: the frontier label is hidden once the fix is
+        // verified — the verify panel carries the message. Loop 10:
+        // the collapse mirror is hidden once verified too (Loop 8),
+        // so its 4 numbers drop out. Loop 10 fix round: 45−4
+        // (tallies) −6 (node state words) = 35. Loop 16: 35−2 = 33
+        // (node names, FAULT label and clock out, filter row in).
+        // Still under the cap.)
         ui.scrubTo(ui.room.timeAxis.axisEnd)
         ui.grab("C1")
         ui.beginVerify()
         ui.completeVerify()
-        assertEquals(49, ui.roomWordCount())
+        assertEquals(33, ui.roomWordCount())
         assertTrue(ui.roomWordCount() <= 51)
     }
 
@@ -374,5 +405,305 @@ class RoomUiStateTest {
         assertEquals(1f, ui.scrubFraction, 0.001f)
         assertFalse(ui.fixVerified)
         assertFalse(ui.resetVisible)
+    }
+
+    // -- Loop 5: Agent Investigator wiring (tests 10–14, plan §4.3) ----
+
+    @Test
+    fun agentActions_startPauseResumeStopAndStepsAppendInOrder() {
+        ui.startStaging()
+        ui.finishStaging()
+        assertTrue(ui.collapseStaged)
+        val v0 = ui.version
+        ui.startAgent()
+        assertTrue(ui.agentRunning)
+        assertFalse(ui.agentPaused)
+        assertFalse(ui.agentDone)
+        assertEquals(1, ui.agentRunId)
+        assertTrue(ui.version > v0)
+        // Steps append in order, each bumping version.
+        val step1 = AgentStep(1, "03:21:30", AgentActionVerb.SENSE, "C1 82.9%", "Working hypothesis: C1.")
+        val step2 = AgentStep(2, "03:21:30", AgentActionVerb.PULLED, "C3 5.93 → 0.93", "L055 was C3's evidence.")
+        val v1 = ui.version
+        ui.agentStep(step1)
+        assertEquals(listOf(step1), ui.agentSteps)
+        assertTrue(ui.version > v1)
+        val v2 = ui.version
+        ui.agentStep(step2)
+        assertEquals(listOf(step1, step2), ui.agentSteps)
+        assertTrue(ui.version > v2)
+        // Pause / resume.
+        val v3 = ui.version
+        ui.pauseAgent()
+        assertTrue(ui.agentPaused)
+        assertTrue(ui.agentRunning)
+        assertTrue(ui.version > v3)
+        val v4 = ui.version
+        ui.resumeAgent()
+        assertFalse(ui.agentPaused)
+        assertTrue(ui.agentRunning)
+        assertTrue(ui.version > v4)
+        // Stop. The trace persists after the run ends.
+        val v5 = ui.version
+        ui.stopAgent()
+        assertFalse(ui.agentRunning)
+        assertFalse(ui.agentPaused)
+        assertTrue(ui.agentDone)
+        assertTrue(ui.version > v5)
+        assertEquals(listOf(step1, step2), ui.agentSteps)
+    }
+
+    @Test
+    fun rotationSurvivesAgentState_pausePreservesTraceAndResumeContinues() {
+        // Loop 7 (bounded Technical item): rotation is code-only with
+        // no test until now. The agent state lives in RoomUiState
+        // (held by the ViewModel/Application, retained across a
+        // config change) — not in a Composable's remember — so a
+        // rotation must preserve the trace and the run, pausing it
+        // (the AgentDriver's CancellationException handler calls
+        // pauseAgent) so the user resumes explicitly. This test drives
+        // exactly that sequence: run two steps, rotate (pause), resume.
+        ui.startStaging()
+        ui.finishStaging()
+        ui.startAgent()
+        val sense = ui.agentInvestigator.begin(ui.agentSnapshot())
+        ui.agentStep(sense)
+        val step2 = AgentStep(2, "03:21:30", AgentActionVerb.PULLED, "C3 5.93 → 0.93", "L055 was C3's evidence.")
+        ui.agentStep(step2)
+        assertEquals(listOf(sense, step2), ui.agentSteps)
+        assertTrue(ui.agentRunning)
+        assertFalse(ui.agentPaused)
+        // The driver sets a cursor label before a scrub step; a
+        // rotation must clear it (it belongs to the in-flight step).
+        ui.setAgentCursor("TESTING C3")
+        assertEquals("TESTING C3", ui.agentCursorLabel)
+        val runId = ui.agentRunId
+        // --- rotation: the driver is cancelled, pauseAgent() runs ---
+        ui.pauseAgent()
+        // The trace and the run survive; only the pause flag and the
+        // in-flight cursor change.
+        assertEquals(listOf(sense, step2), ui.agentSteps)
+        assertTrue(ui.agentRunning)
+        assertTrue(ui.agentPaused)
+        assertFalse(ui.agentDone)
+        assertEquals(runId, ui.agentRunId)
+        assertNull(ui.agentCursorLabel)
+        // The investigator itself holds only the SENSE step from
+        // begin() (step2 was mirrored to the UI trace via agentStep,
+        // as the driver does after observe — it is not a second
+        // investigator step). Both traces survive the rotation.
+        assertEquals(1, ui.agentInvestigator.steps.size)
+        // Resume continues the same run (same run id, trace intact).
+        ui.resumeAgent()
+        assertFalse(ui.agentPaused)
+        assertTrue(ui.agentRunning)
+        assertEquals(runId, ui.agentRunId)
+        assertEquals(listOf(sense, step2), ui.agentSteps)
+        // A second rotation mid-run is the same shape (idempotent).
+        ui.pauseAgent()
+        assertTrue(ui.agentPaused)
+        assertEquals(listOf(sense, step2), ui.agentSteps)
+        ui.resumeAgent()
+        assertFalse(ui.agentPaused)
+        ui.stopAgent()
+        assertTrue(ui.agentDone)
+        assertEquals(listOf(sense, step2), ui.agentSteps)
+    }
+
+    @Test
+    fun rotationCancelsVerifyAndLeavesStateConsistent() {
+        // Rotation cancels an in-flight verify (the driver is
+        // cancelled; cancelVerify() runs) — the fix is neither
+        // applying nor verified, and a fresh verify can start.
+        ui.startStaging()
+        ui.finishStaging()
+        assertTrue(ui.grab("C1"))
+        assertNotNull(ui.beginVerify())
+        assertTrue(ui.fixApplying)
+        assertFalse(ui.fixVerified)
+        // --- rotation ---
+        ui.cancelVerify()
+        assertFalse(ui.fixApplying)
+        assertFalse(ui.fixVerified)
+        // The state is consistent: a fresh verify starts cleanly.
+        assertNotNull(ui.beginVerify())
+        assertTrue(ui.fixApplying)
+        ui.completeVerify()
+        assertTrue(ui.fixVerified)
+        assertFalse(ui.fixApplying)
+    }
+
+    @Test
+    fun excludeLineIdempotent_callingTwiceLeavesLineExcluded() {
+        assertTrue(ui.excludedLineIds.isEmpty())
+        assertTrue(ui.excludeLine("L055"))
+        assertEquals(setOf("L055"), ui.excludedLineIds)
+        // Calling again is a no-op (does not toggle back).
+        assertFalse(ui.excludeLine("L055"))
+        assertEquals(setOf("L055"), ui.excludedLineIds)
+        // Contrast: togglePulledLine WOULD restore it.
+        ui.togglePulledLine("L055")
+        assertTrue(ui.excludedLineIds.isEmpty())
+    }
+
+    @Test
+    fun rerollIncidentClearsAgentState() {
+        ui.startStaging()
+        ui.finishStaging()
+        ui.startAgent()
+        // Drive one investigator step (appends to the investigator's
+        // trace) and mirror it to the UI trace (as the AgentDriver does).
+        val sense = ui.agentInvestigator.begin(ui.agentSnapshot())
+        ui.agentStep(sense)
+        assertEquals(1, ui.agentInvestigator.steps.size)
+        assertEquals(1, ui.agentSteps.size)
+        assertTrue(ui.agentRunning)
+        ui.rerollIncident()
+        assertFalse(ui.agentRunning)
+        assertFalse(ui.agentPaused)
+        assertFalse(ui.agentDone)
+        assertTrue(ui.agentSteps.isEmpty())
+        assertTrue(ui.agentInvestigator.steps.isEmpty())
+        assertFalse(ui.agentInvestigator.done)
+        assertEquals(null, ui.agentInvestigator.workingHypothesis)
+    }
+
+    @Test
+    fun agentWaitsForStaging_startAgentIsNoopUntilCollapseStaged() {
+        // Fresh ui: collapseStaged is false (staging has not run).
+        assertFalse(ui.collapseStaged)
+        val v0 = ui.version
+        ui.startAgent()
+        assertFalse("startAgent must be a no-op until collapseStaged", ui.agentRunning)
+        assertEquals(0, ui.agentRunId)
+        assertEquals(v0, ui.version)
+        // Once staging finishes, startAgent works.
+        ui.startStaging()
+        ui.finishStaging()
+        assertTrue(ui.collapseStaged)
+        ui.startAgent()
+        assertTrue(ui.agentRunning)
+        assertEquals(1, ui.agentRunId)
+    }
+
+    // -- Loop 5 auto-start (fires once after staging) ----------------
+
+    @Test
+    fun autoStart_firesOnceAfterStaging() {
+        // Before staging, auto-start is a no-op and does not consume
+        // the one shot.
+        assertFalse(ui.collapseStaged)
+        assertFalse(ui.tryAutoStartAgent())
+        assertFalse(ui.agentRunning)
+        assertFalse(ui.agentAutoStartDone)
+        // Once staging finishes, the first call starts the agent.
+        ui.startStaging()
+        ui.finishStaging()
+        assertTrue(ui.collapseStaged)
+        assertTrue(ui.tryAutoStartAgent())
+        assertTrue(ui.agentRunning)
+        assertFalse(ui.agentPaused)
+        assertFalse(ui.agentDone)
+        assertTrue(ui.agentAutoStartDone)
+        // A second call is a no-op (fires once per incident).
+        assertFalse(ui.tryAutoStartAgent())
+        assertTrue(ui.agentRunning)
+    }
+
+    @Test
+    fun autoStart_doesNotFireBeforeStaging() {
+        assertFalse(ui.collapseStaged)
+        assertFalse(ui.tryAutoStartAgent())
+        assertFalse(ui.agentRunning)
+        assertEquals(0, ui.agentRunId)
+        // Still armed: staging then fires.
+        ui.startStaging()
+        ui.finishStaging()
+        assertTrue(ui.tryAutoStartAgent())
+        assertTrue(ui.agentRunning)
+    }
+
+    @Test
+    fun autoStart_doesNotRefireAfterManualStop() {
+        ui.startStaging()
+        ui.finishStaging()
+        assertTrue(ui.tryAutoStartAgent())
+        assertTrue(ui.agentRunning)
+        // Manual STOP ends the run; auto-start must not restart it.
+        ui.stopAgent()
+        assertFalse(ui.agentRunning)
+        assertTrue(ui.agentDone)
+        assertFalse(ui.tryAutoStartAgent())
+        assertFalse(ui.agentRunning)
+        // Manual RUN still works after a stop.
+        ui.startAgent()
+        assertTrue(ui.agentRunning)
+        assertFalse(ui.agentDone)
+        // ...and stopping again does not re-arm auto-start either.
+        ui.stopAgent()
+        assertFalse(ui.tryAutoStartAgent())
+    }
+
+    @Test
+    fun autoStart_rearmsOnReroll() {
+        ui.startStaging()
+        ui.finishStaging()
+        assertTrue(ui.tryAutoStartAgent())
+        assertTrue(ui.agentRunning)
+        // Re-roll clears the agent and re-stages; auto-start is
+        // re-armed for the new incident.
+        ui.rerollIncident()
+        assertFalse(ui.agentRunning)
+        assertFalse(ui.agentDone)
+        assertFalse(ui.collapseStaged)
+        assertFalse(ui.agentAutoStartDone)
+        // Before the new staging finishes, auto-start is a no-op.
+        assertFalse(ui.tryAutoStartAgent())
+        // Once the new incident stages, it fires again.
+        ui.finishStaging()
+        assertTrue(ui.collapseStaged)
+        assertTrue(ui.tryAutoStartAgent())
+        assertTrue(ui.agentRunning)
+    }
+
+    @Test
+    fun autoStart_doesNotFireWhileRunning() {
+        ui.startStaging()
+        ui.finishStaging()
+        // Manual RUN first: auto-start must not disturb a running agent.
+        ui.startAgent()
+        assertTrue(ui.agentRunning)
+        assertFalse(ui.tryAutoStartAgent())
+        assertTrue(ui.agentRunning)
+        assertEquals(1, ui.agentRunId)
+    }
+
+    @Test
+    fun roomWordCountUnaffectedByAgentTrace() {
+        // The trace is in the window (panel), not the room —
+        // roomWordCount counts room placements only, so it must stay
+        // ≤ 51 with a full agent trace present. (Loop 9: 37 — the
+        // mid mirrors dropped their summaries. Loop 10 fix round:
+        // 31 — the node state words dropped. Build 20: 27 — the
+        // mid mirrors dropped their tallies. Loop 16: 25 — the node
+        // names, FAULT label and clock dropped; the filter row adds 6.)
+        assertEquals(25, ui.roomWordCount())
+        ui.startStaging()
+        ui.finishStaging()
+        ui.startAgent()
+        val steps = listOf(
+            AgentStep(1, "03:21:30", AgentActionVerb.SENSE, "C1 82.9%", "Working hypothesis: C1."),
+            AgentStep(2, "03:21:30", AgentActionVerb.PULLED, "C3 5.93 → 0.93", "L055 was C3's evidence."),
+            AgentStep(3, "03:14:20", AgentActionVerb.TESTED, "db ok", "C2 weak."),
+            AgentStep(4, "03:14:00", AgentActionVerb.SCRUBBED, "pay-gw → checkout", "Causal order confirms C1."),
+            AgentStep(5, "03:14:00", AgentActionVerb.TESTED, "spike 38.14", "Spike is real."),
+            AgentStep(6, "03:14:00", AgentActionVerb.GRABBED, "C1 87.5%", "Root cause C1."),
+            AgentStep(7, "03:21:30", AgentActionVerb.VERIFIED, "Services recover.", "FIX VERIFIED."),
+            AgentStep(8, "03:21:30", AgentActionVerb.CONCLUDED, "Root cause C1.", "Investigation complete."),
+        )
+        for (step in steps) ui.agentStep(step)
+        assertEquals(8, ui.agentSteps.size)
+        assertEquals(25, ui.roomWordCount()) // Loop 9: was 51 (rest count, trace adds no room words)
+        assertTrue(ui.roomWordCount() <= 51)
     }
 }

@@ -32,7 +32,7 @@ class ScorerTest {
         assertEquals(4815L, bundle.seed)
         assertEquals(200, bundle.logLines.size)
         assertEquals(3, bundle.causes.size)
-        assertEquals("1.0.0", bundle.formatVersion)
+        assertEquals("1.1.0", bundle.formatVersion) // Loop 9: bundle migrated to 1.1.0
         assertEquals("Payment gateway timeout", bundle.causes[0].title)
         assertEquals("Database connection pool exhausted", bundle.causes[1].title)
         assertEquals("Bad deploy v2.14.3", bundle.causes[2].title)

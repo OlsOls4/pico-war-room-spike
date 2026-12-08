@@ -4,7 +4,7 @@ package com.pico.warroom
  * Minimal JSON parser, stdlib only.
  *
  * War-Room is deterministic-first and keyless: the app parses the frozen
- * incident bundle (format 1.0.0) with no extra dependency. `org.json`
+ * incident bundle (format 1.1.0) with no extra dependency. `org.json`
  * cannot be used here — it is stubbed on the JVM, so unit tests would
  * throw, and this parser is what the tests exercise.
  */

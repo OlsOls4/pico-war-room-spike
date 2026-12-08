@@ -1,5 +1,5 @@
 {
-  "format_version": "1.0.0",
+  "format_version": "1.1.0",
   "incident_id": "INC-4815",
   "seed": 4815,
   "title": "Checkout failing \u2014 03:14",
@@ -1417,6 +1417,13 @@
       "linked_service": "pay-gw",
       "support_count": 48,
       "contradict_count": 2,
+      "support_patterns": [
+        "connect timeout",
+        "upstream 504"
+      ],
+      "contradict_patterns": [
+        "(intermittent success)"
+      ],
       "pinned_evidence": [
         "L058",
         "L059",
@@ -1479,6 +1486,13 @@
       "linked_service": "db",
       "support_count": 4,
       "contradict_count": 5,
+      "support_patterns": [
+        "pool",
+        "connection wait"
+      ],
+      "contradict_patterns": [
+        "within SLO"
+      ],
       "pinned_evidence": [
         "L076",
         "L097",
@@ -1499,6 +1513,17 @@
       "linked_service": "pay-gw",
       "support_count": 2,
       "contradict_count": 6,
+      "support_patterns": [
+        "config drift",
+        "first ERROR after deploy",
+        "finished;"
+      ],
+      "contradict_patterns": [
+        "finished clean",
+        "no errors from new code paths",
+        "health checks passing",
+        "pre-dates deploy"
+      ],
       "pinned_evidence": [
         "L055",
         "L058"

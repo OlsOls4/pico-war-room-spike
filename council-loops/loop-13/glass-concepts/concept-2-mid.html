@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:2160px; height:2158px; overflow:hidden; }
+  body {
+    font-family:-apple-system,"SF Pro","Segoe UI",sans-serif;
+    background:url("plate-mid.png") 0 0 / 2160px 2158px no-repeat;
+    position:relative; color:#1A1D21;
+  }
+  /* Apple glass: translucent paper tint + real CSS backdrop blur.
+     NOTE: the BUILT glass cannot blur (PICO SDK 6.2.8 has no backdrop blur)
+     — it is tint + opacity, a half-step less frosted than this render. */
+  .glass {
+    background:linear-gradient(180deg, rgba(255,255,255,.72), rgba(244,239,230,.55));
+    -webkit-backdrop-filter:blur(16px) saturate(1.4); backdrop-filter:blur(16px) saturate(1.4);
+    border:1px solid rgba(255,255,255,.7);
+    border-radius:12px;
+    box-shadow:0 8px 24px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.85);
+    position:absolute; padding:7px 9px;
+  }
+  .glass .t { font-size:15px; font-weight:700; white-space:nowrap; }
+  .glass .s { font-size:15px; font-weight:700; margin-top:4px; }
+  .red { color:#D93A1E; } .amber { color:#D98E04; }
+  .stem { position:absolute; width:2px; background:rgba(26,29,33,.37); }
+  .stem::before { content:""; position:absolute; left:-3px; top:-4px; width:8px; height:8px;
+    border-radius:50%; background:rgba(26,29,33,.6); }
+  .chip { position:absolute; border-radius:10px; padding:3px 6px; font-size:12px;
+    font-weight:600; white-space:nowrap; }
+  /* the red CONFIRMING chip as translucent red glass (the pill stays opaque) */
+  .confirm {
+    position:absolute; left:644px; top:1684px; width:87px; height:20px; border-radius:11px;
+    background:rgba(217,58,30,.82);
+    -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
+    border:1px solid rgba(255,255,255,.5);
+    box-shadow:0 6px 18px rgba(0,0,0,.26);
+    color:#fff; font-size:13px; font-weight:700; letter-spacing:1px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .panel-edge { position:absolute; left:245px; top:645px; width:1650px; height:920px;
+    border-radius:40px; border:2px solid rgba(255,255,255,.55);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.8); }
+  .mini { position:absolute; left:300px; top:1140px; width:1500px; height:2px; background:rgba(26,29,33,.8); }
+  .mini-wash { position:absolute; left:615px; top:1134px; width:945px; height:14px; border-radius:7px;
+    background:rgba(217,58,30,.28); filter:blur(5px); }
+  .mini-handle { position:absolute; left:645px; top:1130px; width:36px; height:20px; border-radius:10px;
+    background:#fff; border:1px solid rgba(26,29,33,.7); }
+  .mini-handle::after { content:""; position:absolute; left:14px; top:6px; width:8px; height:8px;
+    border-radius:50%; background:#D93A1E; }
+</style></head><body>
+  <!-- Concept 2 — The Threads, mid-run state (03:14:18, CONFIRMING). -->
+  <div class="stem" style="left:1101px; top:1690px; height:204px;"></div>
+  <div class="stem" style="left:650px; top:1690px; height:267px;"></div>
+  <div class="stem" style="left:1692px; top:1690px; height:271px;"></div>
+  <div class="confirm">CONFIRMING</div>
+  <div class="glass" style="left:1042px; top:1894px; width:118px; height:23px; padding:4px 7px;">
+    <div style="font-size:13px; font-weight:700;"><span style="color:#2E7D32;">✓</span> 64 · 115 · 9 · 8</div></div>
+  <div class="glass" style="left:367px; top:1957px; width:300px; height:58px;">
+    <div class="t">#2&nbsp; Database connection pool exhausted</div><div class="s amber">11.5%</div></div>
+  <div class="glass" style="left:1620px; top:1961px; width:144px; height:49px;">
+    <div class="t">#3&nbsp; Bad deploy v2.14.3</div><div class="s amber">1.0%</div></div>
+  <div class="glass chip" style="left:513px; top:1753px; color:#D93A1E;">× pay-gw</div>
+  <div class="glass chip" style="left:507px; top:1820px; color:#D98E04;">! checkout</div>
+  <div class="glass chip" style="left:910px; top:1753px;">○ inventory</div>
+  <div class="glass chip" style="left:1755px; top:1747px;">✓ auth</div>
+  <div class="glass chip" style="left:1872px; top:1747px;">✓ db</div>
+  <div class="glass chip" style="left:1967px; top:1747px;">✓ shipping</div>
+  <div class="panel-edge"></div>
+  <div class="mini-wash"></div><div class="mini"></div><div class="mini-handle"></div>
+</body></html>

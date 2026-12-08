@@ -246,12 +246,24 @@ class GeneratorTest {
         assertEquals(emptyList<LogLine>(), Scorer.supportLines(bundle, "C9"))
         assertEquals(emptyList<LogLine>(), Scorer.contradictLines(bundle, "C9"))
 
-        // Same through the v1.0 parse path: rename C3 to C9 in the
-        // frozen bundle text — the shim knows no C9, so it gets empty
-        // patterns and scores at the floor instead of crashing.
+        // Same through the parse path: rename C3 to C9 in the
+        // frozen bundle text AND strip its patterns. Loop 9 (v1.1):
+        // the patterns now travel WITH the cause in the bundle, so
+        // renaming alone keeps C3's patterns and it still scores
+        // 5.93 — a genuinely unknown cause is one with NO patterns,
+        // which must score at the floor instead of crashing.
         val renamed = IncidentBundle.fromJson(
             JsonParser.parse(
-                load4815Text().replace("\"id\": \"C3\"", "\"id\": \"C9\""),
+                load4815Text()
+                    .replace("\"id\": \"C3\"", "\"id\": \"C9\"")
+                    .replace(
+                        "\"support_patterns\": [\n        \"config drift\",\n        \"first ERROR after deploy\",\n        \"finished;\"\n      ]",
+                        "\"support_patterns\": []",
+                    )
+                    .replace(
+                        "\"contradict_patterns\": [\n        \"finished clean\",\n        \"no errors from new code paths\",\n        \"health checks passing\",\n        \"pre-dates deploy\"\n      ]",
+                        "\"contradict_patterns\": []",
+                    ),
             ) as Json.Obj,
         )
         val renamedResult = Scorer.scoreBundle(renamed) // must not throw
