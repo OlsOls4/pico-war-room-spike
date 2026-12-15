@@ -1,0 +1,18 @@
+# War-Room docs
+
+War-Room is a spatial incident room for the PICO Space Program: it
+collapses 200 seeded log lines into three ranked causes, lets the
+operator grab a cause to apply its prepared fix, and scrubs a walkable
+time axis from fault to recovery. The submitted build is Build 28
+(210/210 tests), entered on Devpost as
+[War-Room](https://devpost.com/software/war-room-ujwx6t) with a
+[demo video](https://youtu.be/-KHowpaCVFg).
+
+Devlogs from the build:
+
+- [Spatial UI without backdrop blur](devlog-spatial-ui-without-backdrop-blur.md)
+  — what PICO SDK 6.2.8 does and does not give you for "glass" panels,
+  and how War-Room's materials were tuned instead.
+- [Verifying spatial layout with pixel measurements](devlog-verifying-spatial-layout.md)
+  — why eyeballing emulator frames kept lying, and the measurement
+  habits that replaced it.
