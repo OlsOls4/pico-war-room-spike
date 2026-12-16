@@ -8,6 +8,12 @@ time axis from fault to recovery. The submitted build is Build 28
 [War-Room](https://devpost.com/software/war-room-ujwx6t) with a
 [demo video](https://youtu.be/-KHowpaCVFg).
 
+Reproducing the demo:
+
+- [Demo arc checklist](demo-arc-checklist.md) — the collapse, reject
+  path, grab and time-axis scrub, step by step from the frozen
+  bundle, with the exact numbers to expect at each beat.
+
 Devlogs from the build:
 
 - [Spatial UI without backdrop blur](devlog-spatial-ui-without-backdrop-blur.md)
