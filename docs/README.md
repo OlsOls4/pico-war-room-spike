@@ -13,6 +13,8 @@ Reproducing the demo:
 - [Demo arc checklist](demo-arc-checklist.md) — the collapse, reject
   path, grab and time-axis scrub, step by step from the frozen
   bundle, with the exact numbers to expect at each beat.
+- [Frozen bundle contract](bundle-contract.md) — the accounting,
+  ranking and invariants the demo, tests and scorer all agree on.
 
 Devlogs from the build:
 
