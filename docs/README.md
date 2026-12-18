@@ -15,6 +15,9 @@ Reproducing the demo:
   bundle, with the exact numbers to expect at each beat.
 - [Frozen bundle contract](bundle-contract.md) — the accounting,
   ranking and invariants the demo, tests and scorer all agree on.
+- [Operator guide](operator-guide.md) — how an on-call operator
+  reads the room: collapse, reject path, grab-to-fix, time-axis
+  scrub, and what the room deliberately does not do.
 
 Devlogs from the build:
 
