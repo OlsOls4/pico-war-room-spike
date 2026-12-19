@@ -18,6 +18,9 @@ Reproducing the demo:
 - [Operator guide](operator-guide.md) — how an on-call operator
   reads the room: collapse, reject path, grab-to-fix, time-axis
   scrub, and what the room deliberately does not do.
+- [Known limits](known-limits.md) — where the hackathon build
+  deliberately stops: seeded bundle, prepared fixes, emulator-only
+  layout verification, and what would come next.
 
 Devlogs from the build:
 
