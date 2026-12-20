@@ -21,6 +21,9 @@ Reproducing the demo:
 - [Known limits](known-limits.md) — where the hackathon build
   deliberately stops: seeded bundle, prepared fixes, emulator-only
   layout verification, and what would come next.
+- [Glossary](glossary.md) — frozen bundle, collapse, ranked cause,
+  reject path, grab-to-fix and time axis, defined once so every doc
+  means the same thing by them.
 
 Devlogs from the build:
 
