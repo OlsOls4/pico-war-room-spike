@@ -24,6 +24,9 @@ Reproducing the demo:
 - [Glossary](glossary.md) — frozen bundle, collapse, ranked cause,
   reject path, grab-to-fix and time axis, defined once so every doc
   means the same thing by them.
+- [Judge FAQ](judge-faq.md) — short answers on the seeded bundle,
+  three ranked causes, grab-to-fix, backdrop blur and layout
+  verification, each linking to the longer doc.
 
 Devlogs from the build:
 
