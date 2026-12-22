@@ -27,6 +27,9 @@ Reproducing the demo:
 - [Judge FAQ](judge-faq.md) — short answers on the seeded bundle,
   three ranked causes, grab-to-fix, backdrop blur and layout
   verification, each linking to the longer doc.
+- [Troubleshooting](troubleshooting.md) — when the demo surprises
+  you: mismatched numbers, cramped-looking panels, missing frosted
+  glass, and recovery that does not follow the fix.
 
 Devlogs from the build:
 
