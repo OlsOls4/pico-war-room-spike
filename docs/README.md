@@ -30,6 +30,9 @@ Reproducing the demo:
 - [Troubleshooting](troubleshooting.md) — when the demo surprises
   you: mismatched numbers, cramped-looking panels, missing frosted
   glass, and recovery that does not follow the fix.
+- [One-minute tour](one-minute-tour.md) — the whole arc as a spoken
+  script: collapse, reject path, grab and time axis, with the exact
+  bundle numbers at each beat.
 
 Devlogs from the build:
 
