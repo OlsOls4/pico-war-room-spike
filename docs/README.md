@@ -33,6 +33,9 @@ Reproducing the demo:
 - [One-minute tour](one-minute-tour.md) — the whole arc as a spoken
   script: collapse, reject path, grab and time axis, with the exact
   bundle numbers at each beat.
+- [Evidence map](evidence-map.md) — every number the demo shows,
+  mapped to the document that lets a judge or operator check it
+  against the frozen bundle instead of taking it on trust.
 
 Devlogs from the build:
 
