@@ -36,6 +36,9 @@ Reproducing the demo:
 - [Evidence map](evidence-map.md) — every number the demo shows,
   mapped to the document that lets a judge or operator check it
   against the frozen bundle instead of taking it on trust.
+- [Design principles](design-principles.md) — collapse first,
+  show the rejected share, the operator commits, verification
+  is a walk: the rules the build was held to.
 
 Devlogs from the build:
 
