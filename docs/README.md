@@ -39,6 +39,9 @@ Reproducing the demo:
 - [Design principles](design-principles.md) — collapse first,
   show the rejected share, the operator commits, verification
   is a walk: the rules the build was held to.
+- [Readability notes](readability-notes.md) — reading order,
+  numbers before decoration, and verifying legibility by pixel
+  measurement rather than by eye.
 
 Devlogs from the build:
 
