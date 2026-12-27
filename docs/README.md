@@ -42,6 +42,9 @@ Reproducing the demo:
 - [Readability notes](readability-notes.md) — reading order,
   numbers before decoration, and verifying legibility by pixel
   measurement rather than by eye.
+- [On-call handover](oncall-handover.md) — what the incoming
+  operator reads out of the room first: ranking, reject path,
+  fix state and time-axis position, before touching anything.
 
 Devlogs from the build:
 
