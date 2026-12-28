@@ -45,6 +45,9 @@ Reproducing the demo:
 - [On-call handover](oncall-handover.md) — what the incoming
   operator reads out of the room first: ranking, reject path,
   fix state and time-axis position, before touching anything.
+- [Incident timeline walkthrough](incident-timeline-walkthrough.md)
+  — reading the 03:12–03:21 axis in thirty seconds: fault pins,
+  the real 19-bar histogram, collapse counts and the verified fix.
 
 Devlogs from the build:
 
