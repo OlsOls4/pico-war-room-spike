@@ -49,6 +49,10 @@ Reproducing the demo:
   — reading the 03:12–03:21 axis in thirty seconds: fault pins,
   the real 19-bar histogram, collapse counts and the verified fix.
 
+- [Reading the contradict counts](contradict-counts.md) — why the
+  leader still shows 2 contradicting lines, why both decoys argue
+  against themselves, and how those counts drive the reject path.
+
 Devlogs from the build:
 
 - [Spatial UI without backdrop blur](devlog-spatial-ui-without-backdrop-blur.md)
