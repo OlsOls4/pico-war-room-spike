@@ -52,6 +52,10 @@ Reproducing the demo:
 - [Reading the contradict counts](contradict-counts.md) — why the
   leader still shows 2 contradicting lines, why both decoys argue
   against themselves, and how those counts drive the reject path.
+- [Pre-flight checks](pre-flight-checks.md) — the one-minute
+  checklist before a judge session: frozen-bundle accounting,
+  ranking, time-axis scrub, reject renormalisation and the grab,
+  in the order to verify them.
 
 Devlogs from the build:
 
