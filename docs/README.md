@@ -56,6 +56,10 @@ Reproducing the demo:
   checklist before a judge session: frozen-bundle accounting,
   ranking, time-axis scrub, reject renormalisation and the grab,
   in the order to verify them.
+- [Reset and replay](reset-and-replay.md) — showing the room
+  twice: what reset must clear, what replay must never change,
+  and why a second run disagreeing with the first is stale state,
+  not a new insight.
 
 Devlogs from the build:
 
