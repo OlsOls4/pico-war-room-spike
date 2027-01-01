@@ -60,6 +60,10 @@ Reproducing the demo:
   twice: what reset must clear, what replay must never change,
   and why a second run disagreeing with the first is stale state,
   not a new insight.
+- [Reading the time axis](time-axis-reading.md) — scrubbing
+  03:12:00 to 03:21:30 to check the ranking against the failure
+  wavefront (pay-gw → checkout → inventory), with recovery read
+  off the snapshots, never declared.
 
 Devlogs from the build:
 
