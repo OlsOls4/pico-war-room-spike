@@ -64,6 +64,9 @@ Reproducing the demo:
   03:12:00 to 03:21:30 to check the ranking against the failure
   wavefront (pay-gw → checkout → inventory), with recovery read
   off the snapshots, never declared.
+- [The second look](second-look.md) — checking the room against
+  itself: shares against counts, ranking against the wavefront,
+  and the verdict against the reject path.
 
 Devlogs from the build:
 
